@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>✨ VFX Studio 1000 — 1,000 Atoms → 100 Master 3D WebGL HDR VFX</title>
+  <style>
+    :root {
+      --bg: #03060f;
+      --panel: rgba(9, 13, 28, 0.88);
+      --border: rgba(255, 184, 77, 0.34);
+      --gold: #ffb84d;
+      --cyan: #4df3d8;
+      --text: #eef3ff;
+      --muted: #93a3cc;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+    }
+    #labCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+
+    .topbar {
+      position: fixed; top: 8px; left: 12px; right: 12px; z-index: 25;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 12px; border-radius: 10px;
+      background: var(--panel); border: 1px solid var(--border);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.55);
+    }
+    .brand { display: flex; align-items: center; gap: 7px; flex-wrap: nowrap; min-width: 0; }
+    .brand h1 { margin: 0; font-size: 13px; letter-spacing: 0.03em; color: var(--gold); white-space: nowrap; }
+    .brand small { display: block; font-size: 9.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pill-btn {
+      padding: 5px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 700; white-space: nowrap;
+      color: var(--cyan); border: 1px solid rgba(77,243,216,0.38);
+      background: rgba(77,243,216,0.08); text-decoration: none; cursor: pointer;
+    }
+    .pill-btn.active { background: rgba(77,243,216,0.24); border-color: var(--cyan); }
+    .pill-btn.gold { color: var(--gold); border-color: rgba(255,184,77,0.45); background: rgba(255,184,77,0.12); }
+    .pill-btn:hover { background: rgba(77,243,216,0.2); }
+
+    .stats { display: flex; align-items: center; gap: 10px; font-size: 11px; }
+    .stats strong { color: var(--cyan); }
+    .q-group { display: flex; gap: 4px; }
+    .q-btn {
+      padding: 4px 8px; border-radius: 5px; font-size: 10.5px; font-weight: 700;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.16);
+      color: var(--muted); cursor: pointer;
+    }
+    .q-btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(77,243,216,0.14); }
+
+    .drawer {
+      position: fixed; top: 64px; left: 12px; bottom: 72px; width: 312px; z-index: 20;
+      display: flex; flex-direction: column; gap: 7px; padding: 10px; border-radius: 10px;
+      background: var(--panel); border: 1px solid var(--border);
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+    .drawer.collapsed { transform: translateX(-340px); opacity: 0; pointer-events: none; }
+    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .mode-tab {
+      padding: 6px 8px; border-radius: 6px; font-size: 11px; font-weight: 800;
+      border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.04);
+      color: var(--muted); cursor: pointer; text-align: center;
+    }
+    .mode-tab.active { border-color: var(--gold); color: var(--gold); background: rgba(255,184,77,0.16); }
+
+    .search-row input {
+      width: 100%; padding: 6px 9px; border-radius: 6px; font-size: 11.5px;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16);
+      color: var(--text); outline: none;
+    }
+    .cat-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+    .cat-btn {
+      padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12);
+      color: var(--muted); cursor: pointer;
+    }
+    .cat-btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(77,243,216,0.15); }
+    .list-count { font-size: 10px; color: var(--muted); display: flex; justify-content: space-between; }
+
+    .vfx-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 3px; }
+    .vfx-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 7px;
+      padding: 6px 8px; border-radius: 5px; text-align: left; width: 100%;
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+      color: var(--text); cursor: pointer;
+    }
+    .vfx-item:hover { border-color: rgba(255,184,77,0.55); background: rgba(255,184,77,0.08); }
+    .vfx-item.selected { border-color: var(--cyan); background: rgba(77,243,216,0.12); }
+    .vfx-id { font-size: 10px; font-weight: 800; color: var(--gold); min-width: 34px; }
+    .vfx-meta { flex: 1; min-width: 0; }
+    .vfx-name { font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .vfx-sub { font-size: 9.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .vfx-swatch { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+    .hero-dock {
+      position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 25;
+      display: flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 10px;
+      background: var(--panel); border: 1px solid var(--border);
+      box-shadow: 0 12px 34px rgba(0,0,0,0.65); max-width: 97vw;
+    }
+    .dock-btn {
+      padding: 6px 9px; border-radius: 6px; font-size: 11px; font-weight: 700; white-space: nowrap;
+      border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.05);
+      color: var(--text); cursor: pointer;
+    }
+    .dock-btn:hover { border-color: var(--gold); background: rgba(255,184,77,0.14); }
+    .dock-btn.primary { border-color: var(--gold); color: var(--gold); background: rgba(255,184,77,0.16); }
+    .dock-btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(77,243,216,0.18); }
+
+    .now-playing {
+      position: fixed; top: 64px; right: 14px; z-index: 20; max-width: 370px;
+      padding: 10px 14px; border-radius: 9px;
+      background: var(--panel); border: 1px solid var(--border);
+    }
+    .np-tag { font-size: 10px; font-weight: 800; color: var(--cyan); letter-spacing: 0.08em; }
+    .np-title { margin: 2px 0; font-size: 15px; font-weight: 800; color: var(--gold); }
+    .np-desc { font-size: 11px; color: var(--muted); margin-bottom: 7px; }
+    .np-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .atom-chip {
+      padding: 3px 6px; border-radius: 4px; font-size: 9.5px; font-weight: 700;
+      border: 1px solid rgba(77,243,216,0.35); background: rgba(77,243,216,0.1);
+      color: #dffbff; cursor: pointer;
+    }
+    .atom-chip:hover { border-color: var(--gold); color: var(--gold); background: rgba(255,184,77,0.16); }
+  </style>
+</head>
+<body>
+  <canvas id="labCanvas"></canvas>
+
+  <header class="topbar">
+    <div class="brand">
+      <button class="pill-btn" id="btnResetCam">🎯 Reset Cam</button>
+      <button class="pill-btn" id="btnToggleDrawer">☰ Bank</button>
+      <button class="pill-btn gold" id="btnRandomCombo">🎲 Combo 5</button>
+      <button class="pill-btn active" id="btnBloom">✨ Bloom</button>
+      <div>
+        <h1>✨ 1,000 ATOMS → 100 MASTER VFX v4</h1>
+        <small>10 Archetypes × 100 Variants × 10 Palettes • Dark-Contrast HDR</small>
+      </div>
+    </div>
+    <div class="stats">
+      <span>Hạt: <strong id="stPts">0</strong></span>
+      <span>Prims: <strong id="stPrims">0</strong></span>
+      <span>FPS: <strong id="stFps">60</strong></span>
+      <span>Calls: <strong id="stCalls">0</strong></span>
+      <div class="q-group">
+        <button class="q-btn" data-q="low">Low</button>
+        <button class="q-btn active" data-q="medium">Med</button>
+        <button class="q-btn" data-q="high">High</button>
+      </div>
+    </div>
+  </header>
+
+  <aside class="drawer" id="catalogDrawer">
+    <div class="mode-switch">
+      <button class="mode-tab active" id="tabMaster">✨ 100 Master</button>
+      <button class="mode-tab" id="tabAtoms">🧬 1,000 Atoms</button>
+    </div>
+    <div class="search-row"><input type="text" id="inpSearch" placeholder="Tìm theo tên hoặc mã (#A042)..." /></div>
+    <div class="cat-tabs" id="catTabs"></div>
+    <div class="list-count" id="listCount"><span>Hiển thị 100 hiệu ứng</span><span>Click để phóng</span></div>
+    <div class="vfx-list" id="vfxList"></div>
+  </aside>
+
+  <div class="now-playing">
+    <div class="np-tag" id="npTag">#005 • FIRE (fire_meteor_impact)</div>
+    <div class="np-title" id="npTitle">Thiên Thạch Giáng Lâm</div>
+    <div class="np-desc" id="npDesc">Thiên thạch lao xuống đánh nứt địa chấn 20m, khói than đen & sóng nổ torus</div>
+    <div class="np-chips" id="npChips"></div>
+  </div>
+
+  <div class="hero-dock">
+    <button class="dock-btn primary" data-hero="5">☄️ #005 Thiên Thạch</button>
+    <button class="dock-btn primary" data-hero="89">⚔️ #089 Thiên Kiếm</button>
+    <button class="dock-btn primary" data-hero="41">🌑 #041 Hố Đen</button>
+    <button class="dock-btn primary" data-hero="65">🌸 #065 Hoa Sen</button>
+    <button class="dock-btn primary" data-hero="21">⚡ #021 Thiên Lôi</button>
+    <button class="dock-btn primary" data-hero="94">🦊 #094 Hồ Ly</button>
+    <button class="dock-btn primary" data-hero="13">❄️ #013 Băng Thành</button>
+    <button class="dock-btn active" id="btnAutoShow">▶ Auto</button>
+    <button class="dock-btn" id="btnClear">🧹 Xóa</button>
+  </div>
+
+  <script src="./js/lib/three.min.js"></script>
+  <script src="./js/lib/meshopt_decoder.js"></script>
+  <script src="./js/lib/glb_loader.js"></script>
+  <script src="./js/bloom.js"></script>
+  <script src="./js/vfx1000_atoms.js"></script>
+  <script src="./js/vfx100.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      const THREE = window.THREE;
+      const canvas = document.getElementById("labCanvas");
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: "high-performance" });
+      renderer.setPixelRatio(1.0);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x03060f);
+      scene.fog = new THREE.FogExp2(0x050918, 0.011);
+
+      const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 200);
+      scene.add(new THREE.HemisphereLight(0x7aa4ff, 0x101428, 0.58));
+      const moon = new THREE.DirectionalLight(0xa3c6ff, 0.95);
+      moon.position.set(18, 30, 16);
+      scene.add(moon);
+
+      // Starry Night Sky Dome
+      const skyGeo = new THREE.SphereGeometry(120, 24, 16);
+      const skyMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        vertexShader: `varying vec3 vPos; void main(){ vPos = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `
+          varying vec3 vPos;
+          float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+          void main() {
+            float up = clamp(vPos.y, 0.0, 1.0);
+            vec3 sky = mix(vec3(0.03, 0.05, 0.12), vec3(0.005, 0.01, 0.03), pow(max(0.0001, up), 0.55));
+            vec2 g = floor(vPos.xz / max(0.25, vPos.y + 0.25) * 45.0);
+            float st = step(0.992, h(g)) * smoothstep(0.08, 0.4, up);
+            sky += vec3(0.75, 0.85, 1.0) * st * 0.85;
+            gl_FragColor = vec4(sky, 1.0);
+          }
+        `,
+      });
+      scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+      // Wet-Cobblestone Floor Texture
+      function makeCobbleTextures() {
+        const cCol = document.createElement("canvas");
+        const cRough = document.createElement("canvas");
+        cCol.width = cRough.width = 512;
+        cCol.height = cRough.height = 512;
+        const g1 = cCol.getContext("2d");
+        const g2 = cRough.getContext("2d");
+        g1.fillStyle = "#0a0e18"; g1.fillRect(0, 0, 512, 512);
+        g2.fillStyle = "#555555"; g2.fillRect(0, 0, 512, 512);
+        const rows = 8, cols = 8, cw = 512 / cols, ch = 512 / rows;
+        for (let y = 0; y < rows; y++) {
+          const shift = (y % 2) * (cw * 0.5);
+          for (let x = -1; x <= cols; x++) {
+            const v = 16 + ((x * 31 + y * 17) & 15);
+            g1.fillStyle = `rgb(${v},${v + 5},${v + 16})`;
+            g1.fillRect(x * cw + shift + 2, y * ch + 2, cw - 4, ch - 4);
+            const rVal = ((x * 19 + y * 37) % 10 < 4) ? 48 : 115;
+            g2.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
+            g2.fillRect(x * cw + shift + 2, y * ch + 2, cw - 4, ch - 4);
+          }
+        }
+        const texCol = new THREE.CanvasTexture(cCol);
+        const texRough = new THREE.CanvasTexture(cRough);
+        texCol.wrapS = texCol.wrapT = THREE.RepeatWrapping;
+        texRough.wrapS = texRough.wrapT = THREE.RepeatWrapping;
+        texCol.repeat.set(20, 20); texRough.repeat.set(20, 20);
+        return { texCol, texRough };
+      }
+
+      const { texCol, texRough } = makeCobbleTextures();
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(140, 140),
+        new THREE.MeshStandardMaterial({ map: texCol, roughnessMap: texRough, roughness: 0.42, metalness: 0.35 })
+      );
+      floor.rotation.x = -Math.PI * 0.5;
+      scene.add(floor);
+
+      const ringGeo = new THREE.RingGeometry(13.3, 13.8, 64);
+      ringGeo.rotateX(-Math.PI * 0.5);
+      const ringMesh = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x3b4f7a, transparent: true, opacity: 0.38 }));
+      ringMesh.position.y = 0.02;
+      scene.add(ringMesh);
+
+      // Load Night Village Scale References
+      let scaleKnightMixer = null;
+      (function loadScaleRefs() {
+        const loader = new window.GLTFLoader();
+        if (window.MeshoptDecoder && loader.setMeshoptDecoder) loader.setMeshoptDecoder(window.MeshoptDecoder);
+        const normPlace = (sceneObj, targetH) => {
+          const b = new THREE.Box3().setFromObject(sceneObj);
+          const sz = new THREE.Vector3(); b.getSize(sz);
+          sceneObj.scale.setScalar(targetH / Math.max(0.01, sz.y));
+          sceneObj.updateMatrixWorld(true);
+          const b2 = new THREE.Box3().setFromObject(sceneObj);
+          const c = new THREE.Vector3(); b2.getCenter(c);
+          sceneObj.position.set(-c.x, -b2.min.y, -c.z);
+          const g = new THREE.Group(); g.add(sceneObj);
+          return g;
+        };
+        loader.load("./assets/models/house.glb", (gltf) => {
+          const h1 = normPlace(gltf.scene, 6.4);
+          h1.position.set(-19, 0, -17); h1.rotation.y = 0.55; scene.add(h1);
+          const h2 = h1.clone(true);
+          h2.position.set(19, 0, -16); h2.rotation.y = -0.6; scene.add(h2);
+        });
+        loader.load("./assets/models/pine.glb", (gltf) => {
+          const base = normPlace(gltf.scene, 5.4);
+          for (const [x, z] of [[-22, -4], [-18, 12], [22, -3], [17, 13], [-8, -24], [9, -24]]) {
+            const p = base.clone(true); p.position.set(x, 0, z); p.rotation.y = x * 0.3; scene.add(p);
+          }
+        });
+        loader.load("./assets/models/hunter_knight.glb", (gltf) => {
+          const k = normPlace(gltf.scene, 1.65);
+          k.position.set(-6.5, 0, 5.5); k.rotation.y = Math.atan2(6.5, -5.5); scene.add(k);
+          if (gltf.animations && gltf.animations.length) {
+            scaleKnightMixer = new THREE.AnimationMixer(k);
+            const idle = gltf.animations.find((a) => a.name === "Idle") || gltf.animations[0];
+            scaleKnightMixer.clipAction(idle).play();
+          }
+        });
+      })();
+
+      const composer = new window.HDRBloomComposer(renderer, scene, camera, THREE);
+      let shakeMag = 0, shakeTime = 0;
+
+      const engine = new window.VFX100Engine(scene, THREE, {
+        onShake: (mag, dur) => { shakeMag = Math.max(shakeMag, mag); shakeTime = Math.max(shakeTime, dur || 0.3); },
+        onChroma: (mag) => composer.pulseChroma(mag),
+      });
+      camera.position.set(10, 9.5, 19);
+      camera.lookAt(0, 3.2, 0);
+      engine.prewarm(renderer, camera);
+
+      const vfxScale = 1.15;
+      let bankMode = "master"; // "master" | "atoms"
+      let selectedCat = "all";
+      let selectedFamily = "all";
+      let searchTxt = "";
+      let selectedPreset = window.VFX_CATALOG[4];
+      let selectedAtom = null;
+      let autoShow = true;
+      let autoIdx = 0;
+      let autoTimer = 2.4;
+
+      const drawer = document.getElementById("catalogDrawer");
+      document.getElementById("btnToggleDrawer").onclick = () => drawer.classList.toggle("collapsed");
+      window.addEventListener("keydown", (e) => { if (e.code === "Tab") { e.preventDefault(); drawer.classList.toggle("collapsed"); } });
+
+      const btnBloom = document.getElementById("btnBloom");
+      btnBloom.onclick = () => {
+        composer.setEnabled(!composer.enabled);
+        btnBloom.classList.toggle("active", composer.enabled);
+        btnBloom.textContent = composer.enabled ? "✨ Bloom ON" : "Bloom OFF";
+      };
+
+      const catTabs = document.getElementById("catTabs");
+      const listEl = document.getElementById("vfxList");
+      const listCount = document.getElementById("listCount");
+      const npTag = document.getElementById("npTag");
+      const npTitle = document.getElementById("npTitle");
+      const npDesc = document.getElementById("npDesc");
+      const npChips = document.getElementById("npChips");
+
+      function renderTabs() {
+        if (bankMode === "master") {
+          const allCats = [{ id: "all", label: "Tất cả (100)" }, ...window.VFX_CATEGORIES];
+          catTabs.innerHTML = allCats.map((c) => `<button class="cat-btn${selectedCat === c.id ? " active" : ""}" data-cat="${c.id}">${c.label}</button>`).join("");
+        } else {
+          const allFams = [{ id: "all", short: "Tất cả (1000)" }, ...window.VFX_ATOM_FAMILIES];
+          catTabs.innerHTML = allFams.map((f) => `<button class="cat-btn${selectedFamily === f.id ? " active" : ""}" data-fam="${f.id}">${f.short}</button>`).join("");
+        }
+      }
+
+      function renderAtomChips(atomIds, paletteFilter) {
+        if (!atomIds || !atomIds.length) { npChips.innerHTML = ""; return; }
+        npChips.innerHTML = atomIds.map((aid) => {
+          const a = window.VFX_ATOM_BY_ID[aid];
+          if (!a) return "";
+          return `<button class="atom-chip" data-chip-atom="${aid}" title="${a.name}">${a.code} ${a.shortName}</button>`;
+        }).join("");
+      }
+
+      function updateNowPlayingMaster(p) {
+        selectedPreset = p; selectedAtom = null;
+        npTag.textContent = `MASTER #${String(p.id).padStart(3, "0")} • ${p.cat.toUpperCase()} (${p.atoms.length} ATOMS)`;
+        npTitle.textContent = p.name;
+        npDesc.textContent = p.desc;
+        renderAtomChips(p.atoms);
+        if (bankMode === "master") {
+          listEl.querySelectorAll(".vfx-item").forEach((el) => el.classList.toggle("selected", Number(el.dataset.id) === p.id));
+        }
+      }
+
+      function updateNowPlayingAtom(a) {
+        selectedAtom = a;
+        npTag.textContent = `ATOM ${a.code} • ${a.family.toUpperCase()} / ${a.palette.toUpperCase()}`;
+        npTitle.textContent = a.shortName;
+        npDesc.textContent = `${a.familyLabel} — Bảng màu: ${a.paletteLabel} (${a.key})`;
+        renderAtomChips([a.id]);
+        if (bankMode === "atoms") {
+          listEl.querySelectorAll(".vfx-item").forEach((el) => el.classList.toggle("selected", Number(el.dataset.atomId) === a.id));
+        }
+      }
+
+      function triggerPreset(p, x = 0, y = 0.05, z = 0) {
+        updateNowPlayingMaster(p);
+        engine.play(p.id, x, y, z, { yaw: camYaw + Math.PI, scale: vfxScale });
+      }
+
+      function triggerAtom(idOrKey, x = 0, y = 0.05, z = 0) {
+        const a = engine.playAtom(idOrKey, x, y, z, { yaw: camYaw + Math.PI, scale: vfxScale });
+        if (a) updateNowPlayingAtom(a);
+        return a;
+      }
+
+      function triggerCombo(x = 0, y = 0.05, z = 0) {
+        const pickedFams = [0, 1, 2, 4, 8, 9].sort(() => Math.random() - 0.5).slice(0, 5);
+        const pal = Math.floor(Math.random() * 10);
+        const ids = pickedFams.map((f) => window.vfxAtomId(f, Math.floor(Math.random() * 10), pal));
+        engine.playCombo(ids, x, y, z, { yaw: camYaw + Math.PI, scale: vfxScale });
+        const palMeta = window.VFX_PALETTES[pal];
+        npTag.textContent = `RANDOM COMBO • PALETTE: ${palMeta.label.toUpperCase()}`;
+        npTitle.textContent = `Combo Ngẫu Nhiên 5 Atoms`;
+        npDesc.textContent = `Tổ hợp tự động 5 Archetype khác nhau đồng bộ bảng màu ${palMeta.label}`;
+        renderAtomChips(ids);
+      }
+
+      function renderList() {
+        const q = searchTxt.trim().toLowerCase();
+        if (bankMode === "master") {
+          const items = window.VFX_CATALOG.filter((p) => {
+            if (selectedCat !== "all" && p.cat !== selectedCat) return false;
+            if (!q) return true;
+            return p.name.toLowerCase().includes(q) || p.key.toLowerCase().includes(q) || String(p.id) === q;
+          });
+          listCount.innerHTML = `<span>${items.length} / 100 Master VFX</span><span>Mỗi VFX = 4–8 Atoms</span>`;
+          listEl.innerHTML = items.map((p) => {
+            const hex = "#" + p.cA.toString(16).padStart(6, "0");
+            return `<button class="vfx-item${selectedPreset && selectedPreset.id === p.id ? " selected" : ""}" data-id="${p.id}">` +
+              `<span class="vfx-id">#${String(p.id).padStart(3, "0")}</span>` +
+              `<div class="vfx-meta"><div class="vfx-name">${p.name}</div><div class="vfx-sub">${p.cat} • ${p.atoms.length} atoms</div></div>` +
+              `<span class="vfx-swatch" style="background:${hex}"></span></button>`;
+          }).join("");
+        } else {
+          const allMatches = window.VFX_ATOMS_1000.filter((a) => {
+            if (selectedFamily !== "all" && a.family !== selectedFamily) return false;
+            if (!q) return true;
+            return a.name.toLowerCase().includes(q) || a.code.toLowerCase().includes(q) || a.key.toLowerCase().includes(q) || String(a.id) === q;
+          });
+          const sliced = allMatches.slice(0, 200);
+          listCount.innerHTML = `<span>${allMatches.length} / 1,000 Atoms (hiện ${sliced.length})</span><span>Lọc hoặc tìm</span>`;
+          listEl.innerHTML = sliced.map((a) => {
+            const hex = "#" + a.cMid.toString(16).padStart(6, "0");
+            return `<button class="vfx-item${selectedAtom && selectedAtom.id === a.id ? " selected" : ""}" data-atom-id="${a.id}">` +
+              `<span class="vfx-id">${a.code}</span>` +
+              `<div class="vfx-meta"><div class="vfx-name">${a.shortName}</div><div class="vfx-sub">${a.family} • ${a.paletteLabel}</div></div>` +
+              `<span class="vfx-swatch" style="background:${hex}"></span></button>`;
+          }).join("");
+        }
+      }
+
+      document.getElementById("tabMaster").onclick = () => {
+        bankMode = "master";
+        document.getElementById("tabMaster").classList.add("active");
+        document.getElementById("tabAtoms").classList.remove("active");
+        renderTabs(); renderList();
+      };
+      document.getElementById("tabAtoms").onclick = () => {
+        bankMode = "atoms";
+        document.getElementById("tabAtoms").classList.add("active");
+        document.getElementById("tabMaster").classList.remove("active");
+        renderTabs(); renderList();
+      };
+
+      document.getElementById("btnRandomCombo").onclick = () => {
+        autoShow = false; document.getElementById("btnAutoShow").classList.remove("active");
+        triggerCombo(0, 0.05, 0);
+      };
+
+      catTabs.addEventListener("click", (e) => {
+        const bCat = e.target.closest("[data-cat]");
+        if (bCat) { selectedCat = bCat.dataset.cat; renderTabs(); renderList(); return; }
+        const bFam = e.target.closest("[data-fam]");
+        if (bFam) { selectedFamily = bFam.dataset.fam; renderTabs(); renderList(); }
+      });
+
+      listEl.addEventListener("click", (e) => {
+        const item = e.target.closest(".vfx-item");
+        if (!item) return;
+        autoShow = false; document.getElementById("btnAutoShow").classList.remove("active");
+        if (item.dataset.id) {
+          const p = window.VFX_CATALOG.find((x) => x.id === Number(item.dataset.id));
+          if (p) triggerPreset(p, 0, 0.05, 0);
+        } else if (item.dataset.atomId) {
+          triggerAtom(Number(item.dataset.atomId), 0, 0.05, 0);
+        }
+      });
+
+      npChips.addEventListener("click", (e) => {
+        const chip = e.target.closest("[data-chip-atom]");
+        if (!chip) return;
+        autoShow = false; document.getElementById("btnAutoShow").classList.remove("active");
+        triggerAtom(Number(chip.dataset.chipAtom), 0, 0.05, 0);
+      });
+
+      document.getElementById("inpSearch").addEventListener("input", (e) => { searchTxt = e.target.value; renderList(); });
+
+      document.querySelectorAll("[data-hero]").forEach((b) => {
+        b.onclick = () => {
+          autoShow = false; document.getElementById("btnAutoShow").classList.remove("active");
+          const p = window.VFX_CATALOG.find((x) => x.id === Number(b.dataset.hero));
+          if (p) triggerPreset(p, 0, 0.05, 0);
+        };
+      });
+
+      const btnAuto = document.getElementById("btnAutoShow");
+      btnAuto.onclick = () => { autoShow = !autoShow; btnAuto.classList.toggle("active", autoShow); };
+      document.getElementById("btnClear").onclick = () => engine.clear();
+      function applyQuality(q) {
+        engine.setQuality(q);
+        const rawPr = window.devicePixelRatio || 1;
+        const dpr = q === "low" ? 0.75 : q === "medium" ? 1.0 : Math.min(rawPr, 1.5);
+        renderer.setPixelRatio(dpr);
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        composer.setSize(window.innerWidth, window.innerHeight);
+        document.querySelectorAll("[data-q]").forEach((x) => x.classList.toggle("active", x.dataset.q === q));
+      }
+      document.querySelectorAll("[data-q]").forEach((b) => {
+        b.onclick = () => applyQuality(b.dataset.q);
+      });
+
+      let camYaw = 0.48, camPitch = 0.34, camDist = 22.5, dragging = false, lastX = 0, lastY = 0;
+      document.getElementById("btnResetCam").onclick = () => { camYaw = 0.48; camPitch = 0.34; camDist = 22.5; };
+      const raycaster = new THREE.Raycaster(), pointerNdc = new THREE.Vector2();
+      canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+      canvas.addEventListener("pointerdown", (e) => {
+        if (e.button === 2 || e.shiftKey) { dragging = true; lastX = e.clientX; lastY = e.clientY; }
+        else if (e.button === 0) {
+          pointerNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
+          pointerNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+          raycaster.setFromCamera(pointerNdc, camera);
+          const hits = raycaster.intersectObject(floor);
+          const pt = hits.length ? hits[0].point : new THREE.Vector3(0, 0.05, 0);
+          if (bankMode === "atoms" && selectedAtom) triggerAtom(selectedAtom.id, pt.x, 0.05, pt.z);
+          else triggerPreset(selectedPreset, pt.x, 0.05, pt.z);
+        }
+      });
+      window.addEventListener("pointerup", () => { dragging = false; });
+      window.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        camYaw -= (e.clientX - lastX) * 0.006;
+        camPitch = Math.max(0.12, Math.min(1.15, camPitch + (e.clientY - lastY) * 0.005));
+        lastX = e.clientX; lastY = e.clientY;
+      });
+      canvas.addEventListener("wheel", (e) => { e.preventDefault(); camDist = Math.max(8, Math.min(46, camDist + e.deltaY * 0.012)); }, { passive: false });
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        composer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      window.__VFX100_LAB = {
+        engine,
+        composer,
+        catalog: window.VFX_CATALOG,
+        atoms: window.VFX_ATOMS_1000,
+        families: window.VFX_ATOM_FAMILIES,
+        categories: window.VFX_CATEGORIES,
+        triggerHero: (idOrKey, clearFirst = true, collapse = true) => {
+          autoShow = false; btnAuto.classList.remove("active");
+          if (collapse) drawer.classList.add("collapsed");
+          if (clearFirst) engine.clear();
+          const p = typeof idOrKey === "number"
+            ? window.VFX_CATALOG.find((x) => x.id === idOrKey)
+            : window.VFX_CATALOG.find((x) => x.key === idOrKey);
+          if (p) triggerPreset(p, 0, 0.05, 0);
+          return p;
+        },
+        triggerAtom: (idOrKey, clearFirst = true) => {
+          autoShow = false; btnAuto.classList.remove("active");
+          if (clearFirst) engine.clear();
+          return triggerAtom(idOrKey, 0, 0.05, 0);
+        },
+        triggerCombo: (clearFirst = true) => {
+          autoShow = false; btnAuto.classList.remove("active");
+          if (clearFirst) engine.clear();
+          triggerCombo(0, 0.05, 0);
+        },
+        openAtomBank: (famId = "all") => {
+          bankMode = "atoms"; selectedFamily = famId;
+          drawer.classList.remove("collapsed");
+          document.getElementById("tabAtoms").classList.add("active");
+          document.getElementById("tabMaster").classList.remove("active");
+          renderTabs(); renderList();
+        },
+      };
+
+      renderTabs();
+      renderList();
+      triggerPreset(window.VFX_CATALOG[4], 0, 0.05, 0);
+
+      let prev = performance.now(), elapsed = 0, fpsN = 0, fpsT = 0;
+      function tick(now) {
+        requestAnimationFrame(tick);
+        if (document.hidden) { prev = now; return; }
+        const rawDt = (now - prev) * 0.001;
+        const dt = Math.min(0.05, rawDt);
+        prev = now; elapsed += dt;
+
+        if (scaleKnightMixer) scaleKnightMixer.update(dt);
+        if (autoShow) {
+          autoTimer -= dt;
+          if (autoTimer <= 0) {
+            autoTimer = 2.5;
+            const p = window.VFX_CATALOG[autoIdx % window.VFX_CATALOG.length];
+            autoIdx++;
+            triggerPreset(p, 0, 0.05, 0);
+          }
+        }
+
+        const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
+        let sx = 0, sy = 0;
+        if (shakeTime > 0) {
+          shakeTime -= dt;
+          sx = (Math.random() - 0.5) * shakeMag * 0.65;
+          sy = (Math.random() - 0.5) * shakeMag * 0.65;
+          shakeMag *= Math.pow(0.2, dt * 4);
+        }
+
+        camera.position.set(Math.sin(camYaw) * camDist * cp + sx, 2.1 + sp * camDist + sy, Math.cos(camYaw) * camDist * cp);
+        camera.lookAt(sx * 0.4, 3.2 + sy * 0.4, 0);
+
+        engine.update(dt, elapsed, camera);
+        composer.render(dt);
+
+        fpsN++; fpsT += dt;
+        if (fpsT >= 0.3) {
+          const st = engine.getStats();
+          const fps = Math.round(fpsN / fpsT);
+          const ms = Math.round((fpsT / Math.max(1, fpsN)) * 1000);
+          document.getElementById("stFps").textContent = `${fps} (${ms}ms)`;
+          document.getElementById("stCalls").textContent = String(composer.sceneCalls || renderer.info.render.calls);
+          document.getElementById("stPts").textContent = String(st.activeParticles);
+          document.getElementById("stPrims").textContent = String(st.activePrimitives);
+          fpsN = 0; fpsT = 0;
+        }
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
