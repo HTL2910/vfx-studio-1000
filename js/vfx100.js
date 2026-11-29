@@ -505,15 +505,19 @@
       scene.add(this.mesh);
     }
 
-    spawn(x, y, z, count, cCore, cMid, mode, scale) {
+    spawn(x, y, z, count, cCore, cMid, mode, scale, extra) {
       const n = Math.min(this.max, Math.max(8, count));
+      const ex = extra || {};
+      const lifeMul = ex.lifeMul || 1.0;
+      const swirlMul = ex.swirlMul !== undefined ? ex.swirlMul : 1.0;
+      const vyAdd = ex.vyAdd || 0;
       for (let i = 0; i < n; i++) {
         const idx = this.cursor;
         this.cursor = (this.cursor + 1) % this.max;
         const it = this.items[idx];
         const th = Math.random() * Math.PI * 2;
         it.cx = x; it.cz = z;
-        it.maxLife = 1.4 + Math.random() * 0.85;
+        it.maxLife = (1.4 + Math.random() * 0.85) * lifeMul;
         it.life = it.maxLife;
         it.rx = Math.random() * 6.28; it.ry = Math.random() * 6.28; it.rz = Math.random() * 6.28;
         it.flutter = 4 + Math.random() * 6;
@@ -549,6 +553,8 @@
           it.sx = (0.34 + Math.random() * 0.24) * scale;
           it.sy = (0.22 + Math.random() * 0.14) * scale;
         }
+        it.vy += vyAdd;
+        it.swirl *= swirlMul;
 
         const useCore = Math.random() < 0.45;
         this._col.setHex(useCore ? cCore : cMid).multiplyScalar(1.35);
@@ -626,7 +632,7 @@
     }
   }
 
-  // ==================== 3. V4 10-ARCHETYPE POOLED ENGINE + 100 MASTER RECIPES ====================
+  // ==================== 3. V4 10-ARCHETYPE POOLED ENGINE + 3,000 MASTER RECIPES ====================
   class VFX100Engine {
     constructor(scene, THREE, opts) {
       this.scene = scene;
@@ -637,6 +643,7 @@
       this.onChroma = opts && opts.onChroma ? opts.onChroma : null;
       this._timeline = [];
       this._isIdle = true;
+      this._lastChromaTime = 0;
 
       // Single container group keeps scene.children tiny & gives O(1) idle skip
       this.root = new THREE.Group();
@@ -800,7 +807,7 @@
             varying vec2 vUv;
             float ring(float r, float rad, float w) { return smoothstep(w, 0.0, abs(r - rad)); }
             float polyStar(vec2 p, float sides, float radius, float rot) {
-              float a = atan(p.y, p.x) + rot;
+              float a = (dot(p, p) > 1e-6 ? atan(p.y, p.x) : 0.0) + rot;
               float seg = 6.2831853 / sides;
               float d = cos(floor(0.5 + a / seg) * seg - a) * length(p);
               return smoothstep(0.018, 0.0, abs(d - radius));
@@ -809,7 +816,7 @@
               vec2 p = vUv * 2.0 - 1.0;
               float r = length(p);
               if (r > 1.0) discard;
-              float a = atan(p.y, p.x);
+              float a = dot(p, p) > 1e-6 ? atan(p.y, p.x) : 0.0;
               float pat = 0.0;
 
               if (uPattern < 0.5) {
@@ -966,7 +973,7 @@
         const mesh = new THREE.Mesh(geo, mat);
         mesh.frustumCulled = false; mesh.visible = false;
         this.root.add(mesh);
-        this.tornadoes.push({ mesh, mat, life: 0, maxLife: 1.5, h: 11, r: 2.8 });
+        this.tornadoes.push({ mesh, mat, life: 0, maxLife: 1.5, h: 11, r: 2.8, spinSpeed: 4.5 });
       }
     }
 
@@ -1014,7 +1021,7 @@
         group.add(core); group.add(disk);
         group.visible = false;
         this.root.add(group);
-        this.blackHoles.push({ group, diskMat, life: 0, maxLife: 1.5, maxScale: 2.2 });
+        this.blackHoles.push({ group, diskMat, life: 0, maxLife: 1.5, maxScale: 2.2, spinSpeed: 0 });
       }
     }
 
@@ -1061,7 +1068,7 @@
         }
         group.frustumCulled = false; group.visible = false;
         this.root.add(group);
-        this.lotuses.push({ group, petals, mat, life: 0, maxLife: 1.6, maxScale: 2.4 });
+        this.lotuses.push({ group, petals, mat, life: 0, maxLife: 1.6, maxScale: 2.4, spinSpeed: 0.65 });
       }
     }
 
@@ -1247,7 +1254,7 @@
         const mesh = new THREE.Mesh(geo, mat);
         mesh.frustumCulled = false; mesh.visible = false;
         this.root.add(mesh);
-        this.waves.push({ mesh, mat, life: 0, maxLife: 1.0, rEnd: 9.5, hMax: 3.2 });
+        this.waves.push({ mesh, mat, life: 0, maxLife: 1.0, rEnd: 9.5, hMax: 3.2, spinSpeed: 1.8 });
       }
     }
 
@@ -1535,7 +1542,7 @@
               vec2 p = vUv * 2.0 - 1.0;
               float r = length(p);
               if (r > 1.0) discard;
-              float a = atan(p.y, p.x);
+              float a = dot(p, p) > 1e-6 ? atan(p.y, p.x) : 0.0;
               float n = fbm(vec2(a * 3.0 + uTime * 0.5, r * 4.0));
               float body = smoothstep(0.95, 0.25, r + (n - 0.5) * 0.35);
               if (uMode > 0.5) {
@@ -1598,6 +1605,12 @@
       this._lightState = { life: 0, maxLife: 0.65, peak: 42 };
     }
 
+    _countFree(arr) {
+      let c = 0;
+      for (let i = 0; i < arr.length; i++) if (arr[i].life <= 0) c++;
+      return c;
+    }
+
     // ==================== PRIMITIVE SPAWNERS ====================
     _spawnSlash(x, y, z, cCore, cMid, cDark, scale, rx, ry, rz, spinSpeed, vx, vy, vz, life) {
       for (let i = 0; i < this.slashes.length; i++) {
@@ -1622,7 +1635,7 @@
       }
     }
 
-    _spawnWeapon(kind, mode, sx, sy, sz, tx, ty, tz, flyTime, life, scale, cCore, cMid, cDark, orbitRad, orbitAng, orbitSpd) {
+    _spawnWeapon(kind, mode, sx, sy, sz, tx, ty, tz, flyTime, life, scale, cCore, cMid, cDark, orbitRad, orbitAng, orbitSpd, spinY) {
       for (let i = 0; i < this.weapons.length; i++) {
         const w = this.weapons[i];
         if (w.life <= 0) {
@@ -1633,7 +1646,7 @@
           w.tx = tx; w.ty = ty; w.tz = tz;
           w.flyTime = flyTime; w.age = 0;
           w.orbitRad = orbitRad || 0; w.orbitAng = orbitAng || 0; w.orbitSpd = orbitSpd || 0;
-          w.spinY = kind === "obelisk" ? 1.4 : 0;
+          w.spinY = spinY !== undefined ? spinY : (kind === "obelisk" ? 1.4 : 0);
           w.cCore = cCore; w.cMid = cMid;
           w.mesh.position.set(sx, sy, sz);
           w.mesh.scale.setScalar(scale);
@@ -1697,12 +1710,13 @@
       }
     }
 
-    _spawnTornado(x, y, z, cCore, cMid, r, h, life) {
+    _spawnTornado(x, y, z, cCore, cMid, r, h, life, spinSpeed) {
       for (let i = 0; i < this.tornadoes.length; i++) {
         const t = this.tornadoes[i];
         if (t.life <= 0) {
           t.mesh.position.set(x, y, z);
           t.r = r; t.h = h;
+          t.spinSpeed = spinSpeed !== undefined ? spinSpeed : 4.5;
           t.mesh.scale.set(r * 0.2, h * 0.2, r * 0.2);
           t.mat.uniforms.uColorCore.value.setHex(cCore);
           t.mat.uniforms.uColorMid.value.setHex(cMid);
@@ -1714,12 +1728,13 @@
       }
     }
 
-    _spawnBlackHole(x, y, z, cCore, cMid, maxScale, life) {
+    _spawnBlackHole(x, y, z, cCore, cMid, maxScale, life, spinSpeed) {
       for (let i = 0; i < this.blackHoles.length; i++) {
         const bh = this.blackHoles[i];
         if (bh.life <= 0) {
           bh.group.position.set(x, y + maxScale * 0.9, z);
           bh.group.scale.setScalar(0.1);
+          bh.spinSpeed = spinSpeed || 0;
           bh.diskMat.uniforms.uColorCore.value.setHex(cCore);
           bh.diskMat.uniforms.uColorMid.value.setHex(cMid);
           bh.maxScale = maxScale; bh.life = life; bh.maxLife = life;
@@ -1729,12 +1744,13 @@
       }
     }
 
-    _spawnLotus(x, y, z, cCore, cMid, maxScale, life) {
+    _spawnLotus(x, y, z, cCore, cMid, maxScale, life, spinSpeed) {
       for (let i = 0; i < this.lotuses.length; i++) {
         const lt = this.lotuses[i];
         if (lt.life <= 0) {
           lt.group.position.set(x, y + 0.08, z);
           lt.group.scale.setScalar(maxScale * 0.3);
+          lt.spinSpeed = spinSpeed !== undefined ? spinSpeed : 0.65;
           lt.mat.uniforms.uColorCore.value.setHex(cCore);
           lt.mat.uniforms.uColorMid.value.setHex(cMid);
           lt.maxScale = maxScale; lt.life = life; lt.maxLife = life;
@@ -1792,12 +1808,13 @@
       }
     }
 
-    _spawnWave(x, y, z, cCore, cMid, rEnd, hMax, life) {
+    _spawnWave(x, y, z, cCore, cMid, rEnd, hMax, life, spinSpeed) {
       for (let i = 0; i < this.waves.length; i++) {
         const w = this.waves[i];
         if (w.life <= 0) {
           w.mesh.position.set(x, y, z);
           w.mesh.scale.set(1, 0.2, 1);
+          w.spinSpeed = spinSpeed !== undefined ? spinSpeed : 1.8;
           w.mat.uniforms.uColorCore.value.setHex(cCore);
           w.mat.uniforms.uColorMid.value.setHex(cMid);
           w.rEnd = rEnd; w.hMax = hMax; w.life = life; w.maxLife = life;
@@ -1830,23 +1847,28 @@
       }
     }
 
-    _spawnDebris(x, y, z, count, cMid, cDark, scale) {
+    _spawnDebris(x, y, z, count, cMid, cDark, scale, extra) {
       let n = 0;
+      const ex = extra || {};
+      const lifeMul = ex.lifeMul || 1.0;
+      const vyMul = ex.vyMul || 1.0;
+      const gravMul = ex.gravMul || 1.0;
+      const spdMul = ex.spdMul || 1.0;
       for (let i = 0; i < this.debris.length && n < count; i++) {
         const d = this.debris[i];
         if (d.life <= 0) {
           const ang = Math.random() * Math.PI * 2;
-          const spd = (5 + Math.random() * 8.5) * scale;
+          const spd = (5 + Math.random() * 8.5) * scale * spdMul;
           d.mesh.position.set(x + Math.cos(ang) * 0.4, y + 0.35, z + Math.sin(ang) * 0.4);
           const bs = (0.38 + Math.random() * 0.56) * scale;
           d.mesh.scale.set(bs * (0.85 + Math.random() * 0.45), bs * (0.62 + Math.random() * 0.38), bs * (0.85 + Math.random() * 0.45));
           d.mat.uniforms.uColorMid.value.setHex(cMid);
           d.mat.uniforms.uColorDark.value.setHex(cDark);
           d.mat.uniforms.uAlpha.value = 1;
-          d.vx = Math.cos(ang) * spd; d.vy = (6.5 + Math.random() * 7.5) * scale; d.vz = Math.sin(ang) * spd;
+          d.vx = Math.cos(ang) * spd; d.vy = (6.5 + Math.random() * 7.5) * scale * vyMul; d.vz = Math.sin(ang) * spd;
           d.rx = (Math.random() - 0.5) * 14; d.rz = (Math.random() - 0.5) * 14;
-          d.grav = -21 * scale;
-          d.life = 0.8 + Math.random() * 0.45; d.maxLife = d.life;
+          d.grav = -21 * scale * gravMul;
+          d.life = (0.8 + Math.random() * 0.45) * lifeMul; d.maxLife = d.life;
           d.mesh.visible = true;
           n++;
         }
@@ -1994,10 +2016,11 @@
     }
 
     _spawnLight(x, y, z, colorHex, peak, life) {
+      const clampedPeak = Math.min(44, peak);
       this.vfxLight.position.set(x, y + 2.4, z);
       this.vfxLight.color.setHex(colorHex);
-      this.vfxLight.intensity = peak;
-      this._lightState.peak = peak;
+      this.vfxLight.intensity = clampedPeak;
+      this._lightState.peak = clampedPeak;
       this._lightState.life = life;
       this._lightState.maxLife = life;
     }
@@ -2049,85 +2072,167 @@
       this.root.visible = wasRootVis;
     }
 
-    // ==================== ATOMIC EXECUTOR: PLAY ANY OF 1,000 ATOMS ====================
+    // ==================== ATOMIC EXECUTOR: PLAY ANY OF 10,000 ATOMS ====================
     playAtom(atomIdOrKey, x, y, z, opts) {
       const BY_ID = root.VFX_ATOM_BY_ID;
       const BY_KEY = root.VFX_ATOM_BY_KEY;
       if (!BY_ID) return null;
-      const atom = typeof atomIdOrKey === "number" ? BY_ID[atomIdOrKey] : BY_KEY[atomIdOrKey];
+      let atom = typeof atomIdOrKey === "number" ? BY_ID[atomIdOrKey] : (BY_KEY ? BY_KEY[atomIdOrKey] : null);
+      if (!atom && typeof atomIdOrKey === "string") {
+        const m = atomIdOrKey.trim().match(/^#?A?0*(\d+)$/i);
+        if (m) atom = BY_ID[Number(m[1])];
+      }
       if (!atom) return null;
 
       this.root.visible = true;
       this._isIdle = false;
       const o = opts || {};
-      const s = o.scale || 1.0;
-      const yaw = o.yaw || 0;
-      const px = x + (o.ox || 0);
-      const py = y + (o.oy || 0);
-      const pz = z + (o.oz || 0);
-      const { cCore, cMid, cDark, familyIdx, variantIdx } = atom;
-      const qMul = this.quality === "low" ? 0.55 : this.quality === "medium" ? 0.85 : 1.0;
+      const modIdx = o._skipMod ? 0 : (atom.modifierIdx || 0);
+      const baseS = Number.isFinite(o.scale) && o.scale !== 0 ? o.scale : 1.0;
+      let s = baseS;
+      let lifeMul = 1.0;
+      let spinMul = 1.0;
+      let liftY = 0;
+      let dashVal = 1.0;
+      let yaw = Number.isFinite(o.yaw) ? o.yaw : 0;
 
-      // 0: SLASHES (#A001-#A100)
+      if (modIdx === 1) {
+        s = baseS * 1.38;
+        lifeMul = 1.18;
+        spinMul = 0.85;
+      } else if (modIdx === 2) {
+        s = baseS * 0.94;
+      } else if (modIdx === 3) {
+        s = baseS * 1.02;
+        lifeMul = 1.12;
+        spinMul = 1.4;
+        liftY = 0.55 * baseS;
+        yaw += 0.35;
+      } else if (modIdx === 4) {
+        s = baseS * 1.06;
+        lifeMul = 0.72;
+        spinMul = -1.45;
+        dashVal = 2.3;
+      }
+
+      const bx = Number.isFinite(x) ? x : 0;
+      const by = Number.isFinite(y) ? y : 0;
+      const bz = Number.isFinite(z) ? z : 0;
+      const ox = Number.isFinite(o.ox) ? o.ox : 0;
+      const oy = Number.isFinite(o.oy) ? o.oy : 0;
+      const oz = Number.isFinite(o.oz) ? o.oz : 0;
+      const px = bx + ox;
+      const py = by + oy;
+      const pz = bz + oz;
+      const { cCore, cMid, cDark, familyIdx, variantIdx } = atom;
+      const baseQ = this.quality === "low" ? 0.55 : this.quality === "medium" ? 0.85 : 1.0;
+      const qMul = baseQ * (o._echoCountMul || 1.0);
+
+      if (modIdx === 2 && !o._skipMod) {
+        let echoFallback = false;
+        if (familyIdx === 4) {
+          if (variantIdx === 0 && this._countFree(this.tornadoes) < 2) echoFallback = true;
+          else if (variantIdx === 1 && this._countFree(this.blackHoles) < 2) echoFallback = true;
+          else if (variantIdx === 2 && this._countFree(this.lotuses) < 2) echoFallback = true;
+          else if (variantIdx === 3 && this._countFree(this.shells) < 2) echoFallback = true;
+          else if ((variantIdx === 4 || variantIdx === 5 || variantIdx === 7) && this._countFree(this.beams) < 2) echoFallback = true;
+          else if (variantIdx === 6 && this._countFree(this.ribbons) < 12) echoFallback = true;
+          else if (variantIdx === 8 && this._countFree(this.waves) < 2) echoFallback = true;
+          else if (variantIdx === 9 && this._countFree(this.fireballs) < 2) echoFallback = true;
+        } else if (familyIdx === 7 && variantIdx === 1 && this._countFree(this.ribbons) < 12) {
+          echoFallback = true;
+        } else if (familyIdx === 9 && variantIdx === 8 && this._countFree(this.flares) < 2) {
+          echoFallback = true;
+        }
+        const echoCountMul =
+          (familyIdx === 1 && this._countFree(this.weapons) < 10) ||
+          (familyIdx === 5 && this._countFree(this.crystals) < 10)
+            ? 0.5
+            : 1.0;
+
+        this._timeline.push({
+          delay: 0.12,
+          atom: atom.id,
+          s: baseS * 0.72,
+          ox: ox + Math.cos(yaw) * 0.55 * baseS,
+          oy: oy + 0.35 * baseS,
+          oz: oz - Math.sin(yaw) * 0.55 * baseS,
+          yawOff: yaw + 0.52,
+          x: bx, y: by, z: bz,
+          baseScale: 1.0,
+          baseYaw: 0,
+          skipMod: true,
+          echoFallback,
+          echoCountMul,
+        });
+      }
+
+      let lightPeak = Math.min(40, 18 * s);
+      let lightLife = 0.45 * lifeMul;
+
+      // 0: SLASHES
       if (familyIdx === 0) {
         const bScale = 6.2 * s;
+        const vyLift = modIdx === 3 ? 2.6 * s : 0;
         if (variantIdx === 0) {
-          this._spawnSlash(px, py + 1.2 * s, pz, cCore, cMid, cDark, bScale, 0.12, yaw, 0, 4.2, 0, 0, 0, 0.36);
+          this._spawnSlash(px, py + 1.2 * s + liftY, pz, cCore, cMid, cDark, bScale, 0.12, yaw, 0, 4.2 * spinMul, 0, vyLift, 0, 0.36 * lifeMul);
         } else if (variantIdx === 1) {
-          this._spawnSlash(px, py + 2.1 * s, pz, cCore, cMid, cDark, bScale, 1.38, yaw, 0.2, -4.6, 0, 0, 0, 0.34);
+          this._spawnSlash(px, py + 2.1 * s + liftY, pz, cCore, cMid, cDark, bScale, 1.38, yaw, 0.2, -4.6 * spinMul, 0, vyLift, 0, 0.34 * lifeMul);
         } else if (variantIdx === 2) {
-          this._spawnSlash(px, py + 1.6 * s, pz, cCore, cMid, cDark, bScale, 0.55, yaw, 0.45, 4.2, 0, 0, 0, 0.36);
-          this._spawnSlash(px, py + 1.6 * s, pz, cCore, cMid, cDark, bScale, -0.55, yaw + 1.5, -0.45, -4.2, 0, 0, 0, 0.36);
+          this._spawnSlash(px, py + 1.6 * s + liftY, pz, cCore, cMid, cDark, bScale, 0.55, yaw, 0.45, 4.2 * spinMul, 0, vyLift, 0, 0.36 * lifeMul);
+          this._spawnSlash(px, py + 1.6 * s + liftY, pz, cCore, cMid, cDark, bScale, -0.55, yaw + 1.5, -0.45, -4.2 * spinMul, 0, vyLift, 0, 0.36 * lifeMul);
         } else if (variantIdx === 3) {
-          this._spawnSlash(px, py + 1.1 * s, pz, cCore, cMid, cDark, bScale * 1.15, 0.06, yaw, 0, 6.8, 0, 0, 0, 0.46);
-          this._spawnSlash(px, py + 1.5 * s, pz, cCore, cMid, cDark, bScale * 0.95, -0.1, yaw + 3.14, 0, -6.4, 0, 0, 0, 0.46);
+          this._spawnSlash(px, py + 1.1 * s + liftY, pz, cCore, cMid, cDark, bScale * 1.15, 0.06, yaw, 0, 6.8 * spinMul, 0, vyLift, 0, 0.46 * lifeMul);
+          this._spawnSlash(px, py + 1.5 * s + liftY, pz, cCore, cMid, cDark, bScale * 0.95, -0.1, yaw + 3.14, 0, -6.4 * spinMul, 0, vyLift, 0, 0.46 * lifeMul);
         } else if (variantIdx === 4) {
           // Crescent wave projectile flying forward
           const dirX = -Math.sin(yaw), dirZ = -Math.cos(yaw);
-          this._spawnSlash(px, py + 1.1 * s, pz, cCore, cMid, cDark, bScale * 0.85, 0.25, yaw, 0, 1.2, dirX * 16 * s, 0, dirZ * 16 * s, 0.58);
+          this._spawnSlash(px, py + 1.1 * s + liftY, pz, cCore, cMid, cDark, bScale * 0.85, 0.25, yaw, 0, 1.2 * spinMul, dirX * 16 * s, vyLift, dirZ * 16 * s, 0.58 * lifeMul);
         } else if (variantIdx === 5) {
           for (let k = -1; k <= 1; k++) {
-            this._spawnSlash(px, py + (1.0 + k * 0.35) * s, pz, cCore, cMid, cDark, bScale * 0.92, k * 0.25, yaw + k * 0.55, k * 0.2, 4.4, 0, 0, 0, 0.38);
+            this._spawnSlash(px, py + (1.0 + k * 0.35) * s + liftY, pz, cCore, cMid, cDark, bScale * 0.92, k * 0.25, yaw + k * 0.55, k * 0.2, 4.4 * spinMul, 0, vyLift, 0, 0.38 * lifeMul);
           }
         } else if (variantIdx === 6) {
-          this._spawnSlash(px, py + 3.4 * s, pz, cCore, cMid, cDark, bScale * 1.18, 1.48, yaw, 0, 5.5, 0, -3.5 * s, 0, 0.38);
+          this._spawnSlash(px, py + 3.4 * s + liftY, pz, cCore, cMid, cDark, bScale * 1.18, 1.48, yaw, 0, 5.5 * spinMul, 0, -3.5 * s + vyLift, 0, 0.38 * lifeMul);
         } else if (variantIdx === 7) {
-          this._spawnSlash(px, py + 1.2 * s, pz, cCore, cMid, cDark, bScale * 1.1, 0.32, yaw, 0.22, 5.4, 0, 0, 0, 0.4);
-          this._spawnSlash(px, py + 1.9 * s, pz, cCore, cMid, cDark, bScale * 1.0, -0.32, yaw + 2.8, -0.22, -5.4, 0, 0, 0, 0.4);
+          this._spawnSlash(px, py + 1.2 * s + liftY, pz, cCore, cMid, cDark, bScale * 1.1, 0.32, yaw, 0.22, 5.4 * spinMul, 0, vyLift, 0, 0.4 * lifeMul);
+          this._spawnSlash(px, py + 1.9 * s + liftY, pz, cCore, cMid, cDark, bScale * 1.0, -0.32, yaw + 2.8, -0.22, -5.4 * spinMul, 0, vyLift, 0, 0.4 * lifeMul);
         } else if (variantIdx === 8) {
           // Judgment Cut 6 multi-angle slashes!
           const nCuts = this.quality === "low" ? 4 : 6;
           for (let k = 0; k < nCuts; k++) {
             const a = (k / nCuts) * Math.PI * 2;
-            this._spawnSlash(px + Math.cos(a) * 1.2 * s, py + (1.2 + (k % 3) * 0.8) * s, pz + Math.sin(a) * 1.2 * s,
-              cCore, cMid, cDark, bScale * 0.85, (k % 2 === 0 ? 0.85 : -0.85), a + yaw, (k - 2) * 0.3, (k % 2 === 0 ? 5.2 : -5.2), 0, 0, 0, 0.36);
+            this._spawnSlash(px + Math.cos(a) * 1.2 * s, py + (1.2 + (k % 3) * 0.8) * s + liftY, pz + Math.sin(a) * 1.2 * s,
+              cCore, cMid, cDark, bScale * 0.85, (k % 2 === 0 ? 0.85 : -0.85), a + yaw, (k - 2) * 0.3, (k % 2 === 0 ? 5.2 : -5.2) * spinMul, 0, vyLift, 0, 0.36 * lifeMul);
           }
         } else {
-          this._spawnSlash(px, py + 2.4 * s, pz, cCore, cMid, cDark, bScale * 1.25, 0.72, yaw, 0.35, 4.6, 0, 0, 0, 0.42);
+          this._spawnSlash(px, py + 2.4 * s + liftY, pz, cCore, cMid, cDark, bScale * 1.25, 0.72, yaw, 0.35, 4.6 * spinMul, 0, vyLift, 0, 0.42 * lifeMul);
         }
       }
 
-      // 1: 3D SUMMONED WEAPONS (#A101-#A200)
+      // 1: 3D SUMMONED WEAPONS
       else if (familyIdx === 1) {
         const count = Math.max(4, Math.round(9 * qMul));
+        const flyMul = modIdx === 4 ? 0.68 : 1.0;
+        const wLifeMul = lifeMul;
         if (variantIdx === 0) {
           // Sword rain stabbing into floor
           for (let k = 0; k < count; k++) {
             const ang = (k / count) * Math.PI * 2 + Math.random() * 0.3;
             const r = (1.2 + Math.random() * 4.5) * s;
             const tx = px + Math.cos(ang) * r, tz = pz + Math.sin(ang) * r;
-            this._spawnWeapon("sword", "plunge", tx + 1.4 * s, py + (12 + Math.random() * 5) * s, tz - 1.2 * s, tx, py + 0.1, tz, 0.22 + k * 0.03, 1.35, 1.45 * s, cCore, cMid, cDark);
+            this._spawnWeapon("sword", "plunge", tx + 1.4 * s, py + (12 + Math.random() * 5) * s + liftY, tz - 1.2 * s, tx, py + 0.1 + liftY * 0.4, tz, (0.22 + k * 0.03) * flyMul, 1.35 * wLifeMul, 1.45 * s, cCore, cMid, cDark);
           }
         } else if (variantIdx === 1) {
           // Giant Excalibur plunge
-          this._spawnWeapon("sword", "plunge", px, py + 17 * s, pz, px, py + 0.08, pz, 0.22, 1.6, 3.2 * s, cCore, cMid, cDark);
+          this._spawnWeapon("sword", "plunge", px, py + 17 * s + liftY, pz, px, py + 0.08 + liftY * 0.3, pz, 0.22 * flyMul, 1.6 * wLifeMul, 3.2 * s, cCore, cMid, cDark);
         } else if (variantIdx === 2) {
-          // Ring of 8 blades impaling outward circle
+          // Ring of blades impaling outward circle
           for (let k = 0; k < count; k++) {
-            const ang = (k / count) * Math.PI * 2;
+            const ang = (k / count) * Math.PI * 2 + (modIdx === 3 ? 0.25 : 0);
             const r = 4.6 * s;
             const tx = px + Math.cos(ang) * r, tz = pz + Math.sin(ang) * r;
-            this._spawnWeapon("sword", "plunge", tx * 1.15 - px * 0.15, py + 9 * s, tz * 1.15 - pz * 0.15, tx, py + 0.1, tz, 0.18, 1.4, 1.3 * s, cCore, cMid, cDark);
+            this._spawnWeapon("sword", "plunge", tx * 1.15 - px * 0.15, py + 9 * s + liftY, tz * 1.15 - pz * 0.15, tx, py + 0.1 + liftY * 0.4, tz, 0.18 * flyMul, 1.4 * wLifeMul, 1.3 * s, cCore, cMid, cDark);
           }
         } else if (variantIdx === 3 || variantIdx === 6) {
           // Spear volley / twin lances
@@ -2136,7 +2241,7 @@
             const ang = (k / cnt) * Math.PI * 2 + yaw;
             const r = (variantIdx === 6 ? 2.2 : 3.8 + Math.random() * 2.0) * s;
             const tx = px + Math.cos(ang) * r, tz = pz + Math.sin(ang) * r;
-            this._spawnWeapon("spear", "plunge", tx + Math.cos(ang) * 4 * s, py + 14 * s, tz + Math.sin(ang) * 4 * s, tx, py + 0.1, tz, 0.2 + k * 0.02, 1.35, 1.45 * s, cCore, cMid, cDark);
+            this._spawnWeapon("spear", "plunge", tx + Math.cos(ang) * 4 * s, py + 14 * s + liftY, tz + Math.sin(ang) * 4 * s, tx, py + 0.1 + liftY * 0.4, tz, (0.2 + k * 0.02) * flyMul, 1.35 * wLifeMul, 1.45 * s, cCore, cMid, cDark);
           }
         } else if (variantIdx === 4) {
           // Ring of rising hexagonal Obelisks
@@ -2144,96 +2249,122 @@
           for (let k = 0; k < obN; k++) {
             const ang = (k / obN) * Math.PI * 2 + yaw;
             const r = 5.2 * s;
-            this._spawnWeapon("obelisk", "riser", px + Math.cos(ang) * r, py, pz + Math.sin(ang) * r, px, py, pz, 0.15, 1.55, 1.65 * s, cCore, cMid, cDark, r, ang, 0);
+            this._spawnWeapon("obelisk", "riser", px + Math.cos(ang) * r, py + liftY * 0.5, pz + Math.sin(ang) * r, px, py, pz, 0.15 * flyMul, 1.55 * wLifeMul, 1.65 * s, cCore, cMid, cDark, r, ang, 0, 1.4 * spinMul);
           }
         } else if (variantIdx === 5 || variantIdx === 9) {
           // Orbiting halo blades / kunai spiral
           for (let k = 0; k < count; k++) {
             const ang = (k / count) * Math.PI * 2;
             const rad = (variantIdx === 9 ? 3.8 : 4.8) * s;
-            this._spawnWeapon("sword", "orbit", px + Math.cos(ang) * rad, py + (2.0 + (k % 2) * 0.8) * s, pz + Math.sin(ang) * rad, px, py, pz, 0.1, 1.4, 1.05 * s, cCore, cMid, cDark, rad, ang, 3.8);
+            this._spawnWeapon("sword", "orbit", px + Math.cos(ang) * rad, py + (2.0 + (k % 2) * 0.8) * s + liftY, pz + Math.sin(ang) * rad, px, py, pz, 0.1 * flyMul, 1.4 * wLifeMul, 1.05 * s, cCore, cMid, cDark, rad, ang, 3.8 * spinMul, modIdx === 3 ? 1.8 * s : 0);
           }
         } else if (variantIdx === 7) {
           // Falling molten Meteor comet
-          this._spawnWeapon("meteor", "plunge", px + 5.5 * s, py + 18 * s, pz - 4.5 * s, px, py + 0.6 * s, pz, 0.34, 0.55, 1.8 * s, cCore, cMid, cDark);
+          this._spawnWeapon("meteor", "plunge", px + 5.5 * s, py + 18 * s + liftY, pz - 4.5 * s, px, py + 0.6 * s + liftY * 0.4, pz, 0.34 * flyMul, 0.55 * wLifeMul, 1.8 * s, cCore, cMid, cDark);
         } else {
           // Dagger fan volley outward
           for (let k = -3; k <= 3; k++) {
             const ang = yaw + k * 0.28;
-            this._spawnWeapon("spear", "plunge", px, py + 1.4 * s, pz, px - Math.sin(ang) * 11 * s, py + 1.1 * s, pz - Math.cos(ang) * 11 * s, 0.38, 0.45, 0.9 * s, cCore, cMid, cDark);
+            this._spawnWeapon("spear", "plunge", px, py + 1.4 * s + liftY, pz, px - Math.sin(ang) * 11 * s, py + 1.1 * s + liftY, pz - Math.cos(ang) * 11 * s, 0.38 * flyMul, 0.45 * wLifeMul, 0.9 * s, cCore, cMid, cDark);
           }
         }
       }
 
-      // 2: 10 PROCEDURAL GLSL SIGIL PATTERNS (#A201-#A300)
+      // 2: 10 PROCEDURAL GLSL SIGIL PATTERNS
       else if (familyIdx === 2) {
         const maxSc = (variantIdx === 9 ? 16.0 : variantIdx === 7 ? 13.0 : 12.0) * s;
-        this._spawnSigil(px, py, pz, variantIdx, cCore, cMid, maxSc, 1.45);
+        this._spawnSigil(px, py + liftY * 0.25, pz, variantIdx, cCore, cMid, maxSc, 1.45 * lifeMul);
+        if (modIdx === 3) {
+          this._spawnGyro(px, py + 0.3 * s, pz, "rise", cCore, cMid, maxSc * 0.35, maxSc * 0.48, py + 4.5 * s, Math.PI * 0.5, yaw, 0, 0, 0, 3.6, 1.0, 1.1);
+        } else if (modIdx === 4) {
+          this._spawnGyro(px, py + 0.5 * s, pz, "implode", cCore, cMid, maxSc * 0.55, 0.4 * s, py + 0.5 * s, Math.PI * 0.5, yaw, 0, 0, 0, -5.2, 2.3, 0.62);
+        }
       }
 
-      // 3: 3D TORUS & ARMILLARY GYRO RINGS (#A301-#A400)
+      // 3: 3D TORUS & ARMILLARY GYRO RINGS
       else if (familyIdx === 3) {
+        const yEndShift = modIdx === 3 ? 3.6 * s : liftY;
         if (variantIdx === 0 || variantIdx === 6) {
-          this._spawnGyro(px, py + 0.25, pz, "shock", cCore, cMid, 0.6 * s, 9.0 * s, py + 0.25, Math.PI * 0.5, 0, 0, 0, 0, 1.8, 1.0, 0.85);
-          if (variantIdx === 6) this._spawnGyro(px, py + 0.25, pz, "shock", cCore, cMid, 0.4 * s, 7.0 * s, py + 0.25, Math.PI * 0.5, 0, 0, 0, 0, -2.0, 0.5, 1.05);
+          const gMode = modIdx === 4 ? "implode" : "shock";
+          const rA = modIdx === 4 ? 8.5 * s : 0.6 * s;
+          const rB = modIdx === 4 ? 0.5 * s : 9.0 * s;
+          this._spawnGyro(px, py + 0.25 + liftY, pz, gMode, cCore, cMid, rA, rB, py + 0.25 + yEndShift, Math.PI * 0.5, 0, 0, 0, 0, 1.8 * spinMul, 1.0 * dashVal, 0.85 * lifeMul);
+          if (variantIdx === 6) {
+            this._spawnGyro(px, py + 0.25 + liftY, pz, gMode, cCore, cMid, modIdx === 4 ? 6.8 * s : 0.4 * s, modIdx === 4 ? 0.4 * s : 7.0 * s, py + 0.25 + yEndShift, Math.PI * 0.5, 0, 0, 0, 0, -2.0 * spinMul, 0.5 * dashVal, 1.05 * lifeMul);
+          }
         } else if (variantIdx === 1 || variantIdx === 9) {
           // 3-Axis Armillary Sphere / Cage!
           const r = (variantIdx === 9 ? 5.2 : 4.2) * s;
-          this._spawnGyro(px, py + r * 0.72, pz, "armillary", cCore, cMid, r, r, py + r * 0.72, 0.3, 0, 0, 2.2, 3.1, 1.4, 1.0, 1.5);
-          this._spawnGyro(px, py + r * 0.72, pz, "armillary", cCore, cMid, r * 0.84, r * 0.84, py + r * 0.72, 1.1, 0.6, 0.2, -2.6, 1.8, 2.5, 1.0, 1.5);
-          this._spawnGyro(px, py + r * 0.72, pz, "armillary", cCore, cMid, r * 0.68, r * 0.68, py + r * 0.72, 0.5, 1.4, 0.9, 1.6, -3.4, 1.8, 1.0, 1.5);
+          this._spawnGyro(px, py + r * 0.72 + liftY, pz, "armillary", cCore, cMid, r, r, py + r * 0.72 + yEndShift, 0.3, 0, 0, 2.2 * spinMul, 3.1 * spinMul, 1.4 * spinMul, 1.0 * dashVal, 1.5 * lifeMul);
+          this._spawnGyro(px, py + r * 0.72 + liftY, pz, "armillary", cCore, cMid, r * 0.84, r * 0.84, py + r * 0.72 + yEndShift, 1.1, 0.6, 0.2, -2.6 * spinMul, 1.8 * spinMul, 2.5 * spinMul, 1.0 * dashVal, 1.5 * lifeMul);
+          this._spawnGyro(px, py + r * 0.72 + liftY, pz, "armillary", cCore, cMid, r * 0.68, r * 0.68, py + r * 0.72 + yEndShift, 0.5, 1.4, 0.9, 1.6 * spinMul, -3.4 * spinMul, 1.8 * spinMul, 1.0 * dashVal, 1.5 * lifeMul);
         } else if (variantIdx === 2) {
           // Vertical Stargate Portal ring
-          this._spawnGyro(px, py + 3.4 * s, pz, "armillary", cCore, cMid, 3.2 * s, 3.6 * s, py + 3.4 * s, 0, yaw, 0, 0, 0, 2.8, 1.0, 1.5);
-          this._spawnGyro(px, py + 3.4 * s, pz, "armillary", cCore, cMid, 2.5 * s, 2.8 * s, py + 3.4 * s, 0, yaw, 0, 0, 0, -3.5, 1.0, 1.5);
+          this._spawnGyro(px, py + 3.4 * s + liftY, pz, "armillary", cCore, cMid, 3.2 * s, 3.6 * s, py + 3.4 * s + yEndShift, 0, yaw, 0, 0, 0, 2.8 * spinMul, 1.0 * dashVal, 1.5 * lifeMul);
+          this._spawnGyro(px, py + 3.4 * s + liftY, pz, "armillary", cCore, cMid, 2.5 * s, 2.8 * s, py + 3.4 * s + yEndShift, 0, yaw, 0, 0, 0, -3.5 * spinMul, 1.0 * dashVal, 1.5 * lifeMul);
         } else if (variantIdx === 3) {
           // Ascending sacred halos (flat on ground plane, rising along +Y)
           for (let k = 0; k < 3; k++) {
-            this._spawnGyro(px, py + (0.3 + k * 0.4) * s, pz, "rise", cCore, cMid, (2.2 + k * 0.7) * s, (2.5 + k * 0.7) * s, py + (5.5 + k * 1.4) * s, Math.PI * 0.5, 0, 0, 0, 0, (k % 2 === 0 ? 3 : -3), 1.0, 1.25);
+            this._spawnGyro(px, py + (0.3 + k * 0.4) * s + liftY, pz, "rise", cCore, cMid, (2.2 + k * 0.7) * s, (2.5 + k * 0.7) * s, py + (5.5 + k * 1.4) * s + yEndShift, Math.PI * 0.5, 0, 0, 0, 0, (k % 2 === 0 ? 3 : -3) * spinMul, 1.0 * dashVal, 1.25 * lifeMul);
           }
         } else if (variantIdx === 4) {
-          this._spawnGyro(px, py + 2.0 * s, pz, "implode", cCore, cMid, 7.2 * s, 0.3 * s, py + 2.0 * s, Math.PI * 0.5, 0, 0, 0, 0, 5.2, 1.0, 0.85);
+          this._spawnGyro(px, py + 2.0 * s + liftY, pz, "implode", cCore, cMid, 7.2 * s, 0.3 * s, py + 2.0 * s + yEndShift, Math.PI * 0.5, 0, 0, 0, 0, 5.2 * spinMul, 1.0 * dashVal, 0.85 * lifeMul);
         } else if (variantIdx === 7) {
-          this._spawnGyro(px, py + 3.6 * s, pz, "armillary", cCore, cMid, 2.2 * s, 2.6 * s, py + 3.6 * s, Math.PI * 0.5, 0, 0.14, 0, 0, 4.2, 1.0, 1.4);
+          this._spawnGyro(px, py + 3.6 * s + liftY, pz, "armillary", cCore, cMid, 2.2 * s, 2.6 * s, py + 3.6 * s + yEndShift, Math.PI * 0.5, 0, 0.14, 0, 0, 4.2 * spinMul, 1.0 * dashVal, 1.4 * lifeMul);
         } else {
-          this._spawnGyro(px, py + 2.2 * s, pz, "armillary", cCore, cMid, 4.4 * s, 5.0 * s, py + 2.2 * s, Math.PI * 0.5 + 0.38, yaw, -0.22, 0, 5.4, 0, 1.0, 1.35);
+          this._spawnGyro(px, py + 2.2 * s + liftY, pz, "armillary", cCore, cMid, 4.4 * s, 5.0 * s, py + 2.2 * s + yEndShift, Math.PI * 0.5 + 0.38, yaw, -0.22, 0, 5.4 * spinMul, 0, 1.0 * dashVal, 1.35 * lifeMul);
         }
       }
 
-      // 4: 3D CONSTRUCTS & VORTICES (#A401-#A500)
+      // 4: 3D CONSTRUCTS & VORTICES
       else if (familyIdx === 4) {
+        if (o._echoFallback) {
+          this._spawnGyro(px, py + 1.4 * s, pz, "armillary", cCore, cMid, 2.4 * s, 4.6 * s, py + 1.4 * s, 0.35, yaw, -0.25, 1.4, -3.2, 2.2, 1.0, 0.95);
+          this.pools.star.spawn(px, py + 0.5 * s, pz, {
+            cA: cCore, cB: cMid, shape: "ring", yaw,
+            pCount: Math.round(24 * baseQ), pSpd: 9, pLife: 0.9, grav: -4.0, swirl: 2.0,
+          }, s, 1.0);
+          return atom;
+        }
         if (variantIdx === 0) {
-          this._spawnTornado(px, py, pz, cCore, cMid, 3.0 * s, 11.5 * s, 1.55);
+          this._spawnTornado(px, py + liftY * 0.45, pz, cCore, cMid, 3.0 * s, 11.5 * s, 1.55 * lifeMul, 4.5 * spinMul);
         } else if (variantIdx === 1) {
-          this._spawnBlackHole(px, py, pz, cCore, cMid, 2.1 * s, 1.55);
+          this._spawnBlackHole(px, py + liftY, pz, cCore, cMid, 2.1 * s, 1.55 * lifeMul, modIdx === 3 ? 1.8 : modIdx === 4 ? -2.4 : 0);
         } else if (variantIdx === 2) {
-          this._spawnLotus(px, py, pz, cCore, cMid, 2.45 * s, 1.65);
+          this._spawnLotus(px, py + liftY * 0.45, pz, cCore, cMid, 2.45 * s, 1.65 * lifeMul, 0.65 * spinMul);
         } else if (variantIdx === 3) {
-          this._spawnShell(px, py, pz, cCore, cMid, 5.8 * s, 1.35);
+          this._spawnShell(px, py + liftY, pz, cCore, cMid, 5.8 * s, 1.35 * lifeMul);
         } else if (variantIdx === 4 || variantIdx === 7) {
-          this._spawnBeam(px, py, pz, cCore, cMid, (variantIdx === 7 ? 1.5 : 2.1) * s, (variantIdx === 7 ? 18 : 13) * s, 1.15);
+          this._spawnBeam(px, py + liftY * 0.45, pz, cCore, cMid, (variantIdx === 7 ? 1.5 : 2.1) * s, (variantIdx === 7 ? 18 : 13) * s, 1.15 * lifeMul);
         } else if (variantIdx === 5) {
-          this._spawnBeam(px, py, pz, cCore, cMid, 2.4 * s, 10 * s, 1.0);
-          this._spawnWave(px, py, pz, cCore, cMid, 5.5 * s, 3.6 * s, 0.95);
+          this._spawnBeam(px, py + liftY * 0.45, pz, cCore, cMid, 2.4 * s, 10 * s, 1.0 * lifeMul);
+          this._spawnWave(px, py + liftY * 0.45, pz, cCore, cMid, 5.5 * s, 3.6 * s, 0.95 * lifeMul, 1.8 * spinMul);
         } else if (variantIdx === 6) {
           // Kitsune 9-Tail Spirit Flame Construct!
+          const kLift = 5.4 * (modIdx === 3 ? 1.32 : modIdx === 1 ? 1.18 : 1.0);
           for (let k = 0; k < 9; k++) {
             const a = yaw + ((k - 4) / 4.2) * 1.55;
-            this._spawnRibbon(px, py + 0.35, pz, "kitsune9", cCore, cMid, 6.8 * s, 11.0 * s, 5.2 * s, 0.85 * s, 3.6, 1.55, a);
+            this._spawnRibbon(px, py + 0.35 + liftY * 0.45, pz, "kitsune9", cCore, cMid, 6.8 * s, 11.0 * s, kLift, 0.85 * s, 3.6 * spinMul, 1.55 * lifeMul, a);
           }
         } else if (variantIdx === 8) {
-          this._spawnWave(px, py, pz, cCore, cMid, 9.5 * s, 3.2 * s, 1.1);
+          this._spawnWave(px, py + liftY * 0.45, pz, cCore, cMid, 9.5 * s, 3.2 * s, 1.1 * lifeMul, 1.8 * spinMul);
         } else {
-          this._spawnFireball(px, py, pz, cCore, cMid, 4.4 * s, 1.05);
+          this._spawnFireball(px, py + liftY, pz, cCore, cMid, 4.4 * s, 1.05 * lifeMul);
         }
       }
 
-      // 5: 3D BASALT CRAG ROCKS & CRYSTAL ERUPTIONS (#A501-#A600)
+      // 5: 3D BASALT CRAG ROCKS & CRYSTAL ERUPTIONS
       else if (familyIdx === 5) {
         const cnt = Math.max(4, Math.round(9 * qMul));
         const palIdx = atom.paletteIdx;
-        const preferRock = variantIdx === 2 || variantIdx === 6 || variantIdx === 7 || variantIdx === 8 || palIdx === 0 || palIdx === 4 || palIdx === 9;
-        const style = (variantIdx === 1 || variantIdx === 0 || variantIdx === 9) && palIdx !== 0 ? 1 : (preferRock ? 0 : 1);
+        const palKey = atom.palette || "";
+        const isDarkRockPal = palIdx === 0 || palIdx === 4 || palIdx === 9 ||
+          /magma|ember|ash|obsidian|abyss|blood|shadow|lava|eclipse|volcan|inferno|crimson|void/i.test(palKey);
+        const isMagmaPrimary = palIdx === 0 || /inferno|magma|lava|volcan/i.test(palKey);
+        const preferRock = variantIdx === 2 || variantIdx === 6 || variantIdx === 7 || variantIdx === 8 || isDarkRockPal;
+        const style = (variantIdx === 1 || variantIdx === 0 || variantIdx === 9) && !isMagmaPrimary ? 1 : (preferRock ? 0 : 1);
+        const tiltMul = modIdx === 3 ? 0.82 : modIdx === 4 ? 0.65 : 1.0;
+        const yawShift = modIdx === 4 ? 0.5 : 0;
 
         if (variantIdx === 1) {
           // Semicircular Glacial / Crystal Rampart Wall
@@ -2241,19 +2372,24 @@
             const ang = yaw + ((k / Math.max(1, cnt - 1)) - 0.5) * 2.1;
             const r = 4.2 * s;
             const cx = px - Math.sin(ang) * r, cz = pz - Math.cos(ang) * r;
-            const outYaw = Math.atan2(cx - px, cz - pz);
-            this._spawnCrystal(cx, py, cz, outYaw, 0.32, (1.1 + (k % 2) * 0.22) * s, (2.9 + Math.sin(k * 1.7) * 0.7) * s, cCore, cMid, cDark, 1.35, 0, 1);
+            const outYaw = Math.atan2(cx - px, cz - pz) + yawShift;
+            this._spawnCrystal(cx, py, cz, outYaw, 0.32 * tiltMul, (1.1 + (k % 2) * 0.22) * s, (2.9 + Math.sin(k * 1.7) * 0.7) * s, cCore, cMid, cDark, 1.35 * lifeMul, modIdx === 3 ? 2.8 * s : 0, 1);
           }
         } else if (variantIdx === 5) {
-          this._spawnDebris(px, py, pz, Math.round(14 * qMul), cMid, cDark, s);
+          this._spawnDebris(px, py, pz, Math.round(14 * qMul), cMid, cDark, s, {
+            lifeMul,
+            vyMul: modIdx === 3 ? 1.35 : 1.0,
+            gravMul: modIdx === 3 ? 0.75 : 1.0,
+            spdMul: modIdx === 4 ? 1.25 : 1.0,
+          });
         } else if (variantIdx === 6) {
           // Levitating gravity basalt chunks
           for (let k = 0; k < cnt; k++) {
             const ang = (k / cnt) * Math.PI * 2;
             const r = (2.6 + (k % 3) * 0.9) * s;
             const cx = px + Math.cos(ang) * r, cz = pz + Math.sin(ang) * r;
-            const outYaw = Math.atan2(cx - px, cz - pz);
-            this._spawnCrystal(cx, py + 0.5 * s, cz, outYaw, 0.38, 0.85 * s, 1.45 * s, cCore, cMid, cDark, 1.5, 3.0 * s, 0);
+            const outYaw = Math.atan2(cx - px, cz - pz) + yawShift;
+            this._spawnCrystal(cx, py + 0.5 * s, cz, outYaw, 0.38 * tiltMul, 0.85 * s, 1.45 * s, cCore, cMid, cDark, 1.5 * lifeMul, (modIdx === 3 ? 3.8 : 3.0) * s, 0);
           }
         } else if (variantIdx === 8) {
           // Tight jagged Crater Rim Basalt Crags (chunky, blasted outward at 26-34 deg!)
@@ -2261,11 +2397,11 @@
             const ang = (k / cnt) * Math.PI * 2 + (k % 2) * 0.14;
             const r = (3.6 + (k % 2) * 0.75) * s;
             const cx = px + Math.cos(ang) * r, cz = pz + Math.sin(ang) * r;
-            const outYaw = Math.atan2(cx - px, cz - pz);
+            const outYaw = Math.atan2(cx - px, cz - pz) + yawShift;
             const wScale = (1.22 + (k % 3) * 0.24) * s;
             const hScale = (1.85 + (k % 3) * 0.52) * s;
-            const tilt = 0.44 + (k % 2) * 0.14;
-            this._spawnCrystal(cx, py, cz, outYaw, tilt, wScale, hScale, cCore, cMid, cDark, 1.35, 0, 0);
+            const tilt = (0.44 + (k % 2) * 0.14) * tiltMul;
+            this._spawnCrystal(cx, py, cz, outYaw, tilt, wScale, hScale, cCore, cMid, cDark, 1.35 * lifeMul, modIdx === 3 ? 2.8 * s : 0, 0);
           }
         } else {
           // Crystal ring / Obsidian monoliths / Spiral wave
@@ -2273,123 +2409,188 @@
             const ang = (k / cnt) * Math.PI * 2 + (variantIdx === 3 ? k * 0.2 : 0);
             const r = (variantIdx === 3 ? 2.2 + k * 0.5 : 3.8 + (k % 2) * 0.8) * s;
             const cx = px + Math.cos(ang) * r, cz = pz + Math.sin(ang) * r;
-            const outYaw = Math.atan2(cx - px, cz - pz);
+            const outYaw = Math.atan2(cx - px, cz - pz) + yawShift;
             const wScale = (style === 0 ? 1.25 : 1.15) * s;
             const tall = (variantIdx === 2 ? 3.2 : 2.5 + (k % 2) * 0.55) * s;
-            const tilt = variantIdx === 2 ? 0.24 : 0.36;
-            this._spawnCrystal(cx, py, cz, outYaw, tilt, wScale, tall, cCore, cMid, cDark, 1.3, 0, style);
+            const tilt = (variantIdx === 2 ? 0.24 : 0.36) * tiltMul;
+            this._spawnCrystal(cx, py, cz, outYaw, tilt, wScale, tall, cCore, cMid, cDark, 1.3 * lifeMul, modIdx === 3 ? 2.8 * s : 0, style);
           }
         }
       }
 
-      // 6: CROOKED 3D LIGHTNING & CHAINS (#A601-#A700)
+      // 6: CROOKED 3D LIGHTNING & CHAINS
       else if (familyIdx === 6) {
         const cnt = Math.max(4, Math.round(7 * qMul));
+        const jagMul = modIdx === 4 ? 1.35 : 1.0;
+        const angOff = modIdx === 3 ? 0.35 : 0;
+        const bPy = py + liftY * 0.45;
         if (variantIdx === 0) {
           for (let k = 0; k < cnt; k++) {
-            const ang = (k / cnt) * Math.PI * 2;
+            const ang = (k / cnt) * Math.PI * 2 + angOff;
             const r = (1.0 + Math.random() * 4.5) * s;
-            this._spawnBolt(px + (Math.random() - 0.5) * 4 * s, py + 17 * s, pz + (Math.random() - 0.5) * 4 * s,
-              px + Math.cos(ang) * r, py + 0.08, pz + Math.sin(ang) * r, cCore, cMid, 0.5 * s, 1.75 * s, 0.48);
+            this._spawnBolt(px + (Math.random() - 0.5) * 4 * s, bPy + 17 * s, pz + (Math.random() - 0.5) * 4 * s,
+              px + Math.cos(ang) * r, bPy + 0.08, pz + Math.sin(ang) * r, cCore, cMid, 0.5 * s, 1.75 * s * jagMul, 0.48 * lifeMul);
           }
         } else if (variantIdx === 1) {
           // Ground radial spiderweb arcs
           for (let k = 0; k < cnt; k++) {
-            const ang = (k / cnt) * Math.PI * 2;
+            const ang = (k / cnt) * Math.PI * 2 + angOff;
             const r = (5.5 + Math.random() * 2.5) * s;
-            this._spawnBolt(px, py + 0.28, pz, px + Math.cos(ang) * r, py + 0.14, pz + Math.sin(ang) * r, cCore, cMid, 0.38 * s, 1.35 * s, 0.52);
+            this._spawnBolt(px, bPy + 0.28, pz, px + Math.cos(ang) * r, bPy + 0.14, pz + Math.sin(ang) * r, cCore, cMid, 0.38 * s, 1.35 * s * jagMul, 0.52 * lifeMul);
           }
         } else if (variantIdx === 4) {
           // Vertical prison static cage
           for (let k = 0; k < cnt; k++) {
-            const ang = (k / cnt) * Math.PI * 2;
+            const ang = (k / cnt) * Math.PI * 2 + angOff;
             const r = 4.2 * s;
-            this._spawnBolt(px + Math.cos(ang) * r, py, pz + Math.sin(ang) * r, px + Math.cos(ang) * r, py + 6.5 * s, pz + Math.sin(ang) * r, cCore, cMid, 0.36 * s, 0.85 * s, 0.9);
+            this._spawnBolt(px + Math.cos(ang) * r, bPy, pz + Math.sin(ang) * r, px + Math.cos(ang) * r, bPy + 6.5 * s, pz + Math.sin(ang) * r, cCore, cMid, 0.36 * s, 0.85 * s * jagMul, 0.9 * lifeMul);
           }
         } else {
           // Chain jump / tesla arcs between ring points
           for (let k = 0; k < cnt; k++) {
-            const a1 = (k / cnt) * Math.PI * 2, a2 = ((k + 1) / cnt) * Math.PI * 2;
+            const a1 = (k / cnt) * Math.PI * 2 + angOff, a2 = ((k + 1) / cnt) * Math.PI * 2 + angOff;
             const r = (3.4 + (k % 2) * 1.4) * s;
             const h1 = (1.2 + (k % 3) * 1.5) * s, h2 = (1.4 + ((k + 1) % 3) * 1.5) * s;
-            this._spawnBolt(px + Math.cos(a1) * r, py + h1, pz + Math.sin(a1) * r, px + Math.cos(a2) * r, py + h2, pz + Math.sin(a2) * r, cCore, cMid, 0.36 * s, 1.2 * s, 0.72);
+            this._spawnBolt(px + Math.cos(a1) * r, bPy + h1, pz + Math.sin(a1) * r, px + Math.cos(a2) * r, bPy + h2, pz + Math.sin(a2) * r, cCore, cMid, 0.36 * s, 1.2 * s * jagMul, 0.72 * lifeMul);
           }
         }
       }
 
-      // 7: DYNAMIC 3D MOTION RIBBONS (#A701-#A800)
+      // 7: DYNAMIC 3D MOTION RIBBONS
       else if (familyIdx === 7) {
+        if (o._echoFallback) {
+          this._spawnGyro(px, py + 1.4 * s, pz, "armillary", cCore, cMid, 2.4 * s, 4.6 * s, py + 1.4 * s, 0.35, yaw, -0.25, 1.4, -3.2, 2.2, 1.0, 0.95);
+          this.pools.star.spawn(px, py + 0.5 * s, pz, {
+            cA: cCore, cB: cMid, shape: "ring", yaw,
+            pCount: Math.round(24 * baseQ), pSpd: 9, pLife: 0.9, grav: -4.0, swirl: 2.0,
+          }, s, 1.0);
+          return atom;
+        }
         const modeMap = ["helix", "kitsune9", "implode", "firework", "helix", "figure8", "ground", "firework", "wind", "firework"];
-        const rMode = modeMap[variantIdx] || "helix";
+        let rMode = modeMap[variantIdx] || "helix";
+        if (modIdx === 3 && (rMode === "ground" || rMode === "wind")) rMode = "helix";
+        else if (modIdx === 4 && (rMode === "ground" || rMode === "wind")) rMode = "implode";
         const cnt = rMode === "kitsune9" ? 9 : Math.max(4, Math.round(8 * qMul));
         for (let k = 0; k < cnt; k++) {
           const tailAng = rMode === "kitsune9"
             ? yaw + ((k / Math.max(1, cnt - 1)) - 0.5) * 2.6
             : yaw + (k / cnt) * Math.PI * 2;
+          const hSpd = rMode === "kitsune9"
+            ? 5.4 * (modIdx === 3 ? 1.32 : modIdx === 1 ? 1.18 : 1.0)
+            : (4.8 + (k % 2) * 2.2) * s * (modIdx === 3 ? 1.45 : 1.0);
           this._spawnRibbon(
-            px, py, pz, rMode, cCore, cMid,
+            px, py + liftY * 0.6, pz, rMode, cCore, cMid,
             (3.2 + (k % 3) * 1.1) * s,
             10.5 * s,
-            (4.8 + (k % 2) * 2.2) * s,
+            hSpd,
             rMode === "kitsune9" ? 0.78 * s : 0.44 * s,
-            rMode === "implode" ? 7.5 : 5.6,
-            rMode === "kitsune9" ? 1.45 : 1.15,
+            (rMode === "implode" ? 7.5 : 5.6) * spinMul,
+            (rMode === "kitsune9" ? 1.45 : 1.15) * lifeMul,
             tailAng
           );
         }
       }
 
-      // 8: DARK-CONTRAST LAYERS (#A801-#A900 — NormalBlending charcoal smoke & ink!)
+      // 8: DARK-CONTRAST LAYERS (NormalBlending charcoal smoke & ink!)
       else if (familyIdx === 8) {
         if (variantIdx === 0 || variantIdx === 4 || variantIdx === 6) {
           const smN = Math.max(4, Math.round(7 * qMul));
           for (let k = 0; k < smN; k++) {
             const a = (k / smN) * Math.PI * 2;
             const spd = (variantIdx === 4 ? 1.8 : 4.2) * s;
-            this._spawnSmoke(px + Math.cos(a) * 1.1 * s, py + (0.6 + (k % 2) * 0.5) * s, pz + Math.sin(a) * 1.1 * s,
-              cDark, cMid, 1.0 * s, (variantIdx === 4 ? 3.2 : 2.4) * s, Math.cos(a) * spd, (variantIdx === 4 ? 3.5 : 1.0) * s, Math.sin(a) * spd, 1.35);
+            const r0 = modIdx === 4 ? 2.4 * s : 1.0 * s;
+            const r1 = modIdx === 4 ? 0.65 * s : (variantIdx === 4 ? 3.2 : 2.4) * s;
+            const vx = Math.cos(a) * spd * (modIdx === 4 ? -0.65 : 1.0);
+            const vz = Math.sin(a) * spd * (modIdx === 4 ? -0.65 : 1.0);
+            const vy = (variantIdx === 4 ? 3.5 : 1.0) * s + (modIdx === 3 ? 2.6 * s : 0);
+            this._spawnSmoke(px + Math.cos(a) * (modIdx === 4 ? 2.2 : 1.1) * s, py + (0.6 + (k % 2) * 0.5) * s, pz + Math.sin(a) * (modIdx === 4 ? 2.2 : 1.1) * s,
+              cDark, cMid, r0, r1, vx, vy, vz, 1.35 * lifeMul);
           }
         } else if (variantIdx === 2 || variantIdx === 8) {
-          this._spawnSmoke(px, py + 1.8 * s, pz, cDark, cMid, 2.2 * s, 0.8 * s, 0, 0, 0, 1.1);
-          this._spawnInk(px, py, pz, 0, cDark, cMid, 8.5 * s, 1.35);
+          this._spawnSmoke(px, py + 1.8 * s + liftY * 0.4, pz, cDark, cMid, 2.2 * s, 0.8 * s, 0, modIdx === 3 ? 2.2 * s : 0, 0, 1.1 * lifeMul);
+          this._spawnInk(px, py, pz, modIdx === 4 ? 1 : 0, cDark, cMid, 8.5 * s, 1.35 * lifeMul);
         } else {
-          this._spawnInk(px, py, pz, 1, cDark, cMid, 11.5 * s, 1.45);
+          this._spawnInk(px, py, pz, 1, cDark, cMid, 11.5 * s, 1.45 * lifeMul);
         }
       }
 
-      // 9: STYLIZED PARTICLES & CINEMA BEAT CUES (#A901-#A1000)
+      // 9: STYLIZED PARTICLES & CINEMA BEAT CUES
       else {
         if (variantIdx === 0 || variantIdx === 3 || variantIdx === 6) {
           const flMode = variantIdx === 6 ? "confetti" : variantIdx === 3 ? "snow" : "petal";
-          this.pools.flutter.spawn(px, py, pz, Math.round(55 * qMul), cCore, cMid, flMode, s);
+          this.pools.flutter.spawn(px, py, pz, Math.round(55 * qMul), cCore, cMid, flMode, s, {
+            lifeMul,
+            swirlMul: spinMul,
+            vyAdd: modIdx === 3 ? 2.2 * s : 0,
+          });
         } else if (variantIdx === 8) {
-          this._spawnFlare(px, py + 1.6 * s, pz, cCore, cMid, 1.2 * s, 0.28);
+          if (o._echoFallback) {
+            this._spawnGyro(px, py + 1.4 * s, pz, "armillary", cCore, cMid, 2.4 * s, 4.6 * s, py + 1.4 * s, 0.35, yaw, -0.25, 1.4, -3.2, 2.2, 1.0, 0.95);
+            this.pools.star.spawn(px, py + 0.5 * s, pz, {
+              cA: cCore, cB: cMid, shape: "ring", yaw,
+              pCount: Math.round(24 * baseQ), pSpd: 9, pLife: 0.9, grav: -4.0, swirl: 2.0,
+            }, s, 1.0);
+            return atom;
+          }
+          this._spawnFlare(px, py + 1.6 * s + liftY * 0.5, pz, cCore, cMid, 1.2 * s, 0.28 * lifeMul);
         } else if (variantIdx === 9) {
-          this._spawnLight(px, py, pz, cMid, 38 * s, 0.65);
+          lightPeak = Math.min(44, 38 * s);
+          lightLife = 0.65 * lifeMul;
           if (this.onShake) this.onShake(0.45 * s, 0.28);
           if (this.onChroma) this.onChroma(0.42);
         } else {
-          const shape = variantIdx === 7 ? "rain" : variantIdx === 4 ? "helix" : variantIdx === 2 ? "orbit" : "sphere";
+          const baseShape = variantIdx === 7 ? "rain" : variantIdx === 4 ? "helix" : variantIdx === 2 ? "orbit" : "sphere";
+          const shape = modIdx === 3 && (baseShape === "sphere" || baseShape === "orbit") ? "helix" : baseShape;
           const pool = (variantIdx === 2 || variantIdx === 5) ? this.pools.star : this.pools.spark;
-          pool.spawn(px, py + 0.4 * s, pz, {
+          pool.spawn(px, py + 0.4 * s + liftY * 0.5, pz, {
             cA: cCore, cB: cMid, shape, yaw,
-            pCount: Math.round(80 * qMul), pSpd: variantIdx === 1 ? 14 : 9, pLife: 1.15,
-            grav: variantIdx === 4 ? 3.2 : variantIdx === 7 ? -15 : -6.5, swirl: variantIdx === 5 ? 4.5 : 1.5,
+            pCount: Math.round(80 * qMul),
+            pSpd: (variantIdx === 1 ? 14 : 9) * (modIdx === 4 ? 1.25 : 1.0),
+            pLife: 1.15 * lifeMul,
+            grav: modIdx === 3 ? 1.5 : (variantIdx === 4 ? 3.2 : variantIdx === 7 ? -15 : -6.5),
+            swirl: (variantIdx === 5 ? 4.5 : 1.5) * spinMul + (modIdx === 3 ? 2.8 : 0),
           }, s, 1.0);
         }
       }
 
-      this._spawnLight(px, py, pz, cMid, 18 * s, 0.45);
+      if (modIdx === 4 && this.onChroma && !(familyIdx === 9 && variantIdx === 9)) {
+        const isImpactVariant =
+          familyIdx === 0 ||
+          (familyIdx === 1 && (variantIdx === 1 || variantIdx === 7)) ||
+          (familyIdx === 3 && (variantIdx === 0 || variantIdx === 4)) ||
+          (familyIdx === 4 && (variantIdx === 1 || variantIdx === 8 || variantIdx === 9)) ||
+          (familyIdx === 5 && (variantIdx === 8 || variantIdx === 9)) ||
+          (familyIdx === 6 && variantIdx === 0) ||
+          (familyIdx === 9 && variantIdx === 8);
+        if (isImpactVariant) {
+          const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+          if (nowMs - this._lastChromaTime >= 180) {
+            this._lastChromaTime = nowMs;
+            this.onChroma(0.24);
+          }
+        }
+      }
+
+      this._spawnLight(px, py, pz, cMid, lightPeak, lightLife);
       return atom;
     }
 
     playCombo(atomIds, x, y, z, opts) {
       if (!Array.isArray(atomIds)) return null;
+      if (atomIds.length === 0) return atomIds;
       this.root.visible = true;
       this._isIdle = false;
       const o = opts || {};
+      const bx = Number.isFinite(x) ? x : 0;
+      const by = Number.isFinite(y) ? y : 0;
+      const bz = Number.isFinite(z) ? z : 0;
+      const s = Number.isFinite(o.scale) && o.scale !== 0 ? o.scale : 1.0;
+      const ox = Number.isFinite(o.ox) ? o.ox : 0;
+      const oy = Number.isFinite(o.oy) ? o.oy : 0;
+      const oz = Number.isFinite(o.oz) ? o.oz : 0;
+      const yawOff = Number.isFinite(o.yaw) ? o.yaw : 0;
       for (let i = 0; i < atomIds.length; i++) {
-        this._timeline.push({ delay: i * 0.08, atom: atomIds[i], s: o.scale || 1.0, ox: o.ox || 0, oy: o.oy || 0, oz: o.oz || 0, yawOff: o.yaw || 0, x, y, z, baseScale: 1.0, baseYaw: 0 });
+        this._timeline.push({ delay: i * 0.08, atom: atomIds[i], s, ox, oy, oz, yawOff, x: bx, y: by, z: bz, baseScale: 1.0, baseYaw: 0 });
       }
       this.totalPlayed++;
       return atomIds;
@@ -2397,29 +2598,39 @@
 
     // ==================== MASTER VFX CHOREOGRAPHY DISPATCH ====================
     play(idOrKey, x, y, z, opts) {
-      const cfg = typeof idOrKey === "number" ? BY_ID[idOrKey] : BY_KEY[idOrKey];
+      let cfg = typeof idOrKey === "number" ? BY_ID[idOrKey] : BY_KEY[idOrKey];
+      if (!cfg && typeof idOrKey === "string") {
+        const m = idOrKey.trim().match(/^#?0*(\d+)$/);
+        if (m) cfg = BY_ID[Number(m[1])];
+      }
       if (!cfg) return null;
       this.root.visible = true;
       this._isIdle = false;
       const o = opts || {};
-      const scale = o.scale !== undefined ? o.scale : 1.0;
-      const yaw = o.yaw !== undefined ? o.yaw : 0;
+      const bx = Number.isFinite(x) ? x : 0;
+      const by = Number.isFinite(y) ? y : 0;
+      const bz = Number.isFinite(z) ? z : 0;
+      const scale = Number.isFinite(o.scale) ? o.scale : 1.0;
+      const yaw = Number.isFinite(o.yaw) ? o.yaw : 0;
       this.totalPlayed++;
 
       for (let i = 0; i < cfg.stages.length; i++) {
         const st = cfg.stages[i];
+        const stOx = Number.isFinite(st.ox) ? st.ox : 0;
+        const stOy = Number.isFinite(st.oy) ? st.oy : 0;
+        const stOz = Number.isFinite(st.oz) ? st.oz : 0;
         if (st.t <= 0.005) {
-          this.playAtom(st.atom, x, y, z, { scale: scale * (st.s || 1.0), yaw: yaw + (st.yawOff || 0), ox: (st.ox || 0) * scale, oy: (st.oy || 0) * scale, oz: (st.oz || 0) * scale });
+          this.playAtom(st.atom, bx, by, bz, { scale: scale * (st.s || 1.0), yaw: yaw + (st.yawOff || 0), ox: stOx * scale, oy: stOy * scale, oz: stOz * scale });
         } else {
           this._timeline.push({
             delay: st.t,
             atom: st.atom,
             s: st.s || 1.0,
-            ox: (st.ox || 0) * scale,
-            oy: (st.oy || 0) * scale,
-            oz: (st.oz || 0) * scale,
+            ox: stOx * scale,
+            oy: stOy * scale,
+            oz: stOz * scale,
             yawOff: st.yawOff || 0,
-            x, y, z, baseScale: scale, baseYaw: yaw,
+            x: bx, y: by, z: bz, baseScale: scale, baseYaw: yaw,
           });
         }
       }
@@ -2439,6 +2650,9 @@
             scale: ev.baseScale * ev.s,
             yaw: ev.baseYaw + ev.yawOff,
             ox: ev.ox, oy: ev.oy, oz: ev.oz,
+            _skipMod: !!ev.skipMod,
+            _echoFallback: !!ev.echoFallback,
+            _echoCountMul: ev.echoCountMul || 1.0,
           });
           this._timeline.splice(i, 1);
         }
@@ -2491,6 +2705,7 @@
           w.orbitAng += w.orbitSpd * dt;
           w.mesh.position.x = w.tx + Math.cos(w.orbitAng) * w.orbitRad;
           w.mesh.position.z = w.tz + Math.sin(w.orbitAng) * w.orbitRad;
+          if (w.spinY) w.mesh.position.y += w.spinY * dt;
           w.mesh.rotation.y = -w.orbitAng + Math.PI * 0.5;
         }
         w.mat.uniforms.uAlpha.value = tLife > 0.72 ? Math.max(0, (1.0 - tLife) / 0.28) : 1.0;
@@ -2540,7 +2755,7 @@
           const t = 1.0 - tn.life / tn.maxLife;
           const sc = t < 0.15 ? t / 0.15 : t > 0.78 ? Math.max(0.05, (1.0 - t) / 0.22) : 1.0;
           tn.mesh.scale.set(tn.r * sc, tn.h * sc, tn.r * sc);
-          tn.mesh.rotation.y += dt * 4.5;
+          tn.mesh.rotation.y += dt * tn.spinSpeed;
           tn.mat.uniforms.uTime.value = elapsed;
           tn.mat.uniforms.uAlpha.value = sc;
           activePrimitives++;
@@ -2557,6 +2772,7 @@
           const t = 1.0 - bh.life / bh.maxLife;
           const sc = bh.maxScale * (t < 0.18 ? t / 0.18 : t > 0.8 ? Math.max(0.05, (1.0 - t) / 0.2) : 1.0);
           bh.group.scale.setScalar(sc);
+          if (bh.spinSpeed) bh.group.rotation.y += dt * bh.spinSpeed;
           bh.diskMat.uniforms.uTime.value = elapsed;
           bh.diskMat.uniforms.uAlpha.value = t > 0.78 ? Math.max(0, (1.0 - t) / 0.22) : 1.0;
           activePrimitives++;
@@ -2573,7 +2789,7 @@
           const t = 1.0 - lt.life / lt.maxLife;
           const sc = lt.maxScale * (t < 0.2 ? t / 0.2 : t > 0.8 ? Math.max(0.1, (1.0 - t) / 0.2) : 1.0);
           lt.group.scale.setScalar(sc);
-          lt.group.rotation.y += dt * 0.65;
+          lt.group.rotation.y += dt * lt.spinSpeed;
           const bloom = Math.sin(Math.min(1, t * 2.2) * Math.PI * 0.5);
           for (const pt of lt.petals) {
             pt.mesh.rotation.x = (pt.outer ? 1.18 : 0.68) * bloom + 0.18;
@@ -2641,7 +2857,7 @@
           const t = 1.0 - w.life / w.maxLife;
           const r = 1.0 + Math.pow(t, 0.75) * w.rEnd;
           w.mesh.scale.set(r, Math.sin(t * Math.PI) * w.hMax, r);
-          w.mesh.rotation.y += dt * 1.8;
+          w.mesh.rotation.y += dt * w.spinSpeed;
           w.mat.uniforms.uTime.value = elapsed;
           w.mat.uniforms.uAlpha.value = Math.sin(t * Math.PI) * 0.92;
           activePrimitives++;
@@ -2706,15 +2922,17 @@
           if (rb.mode === "kitsune9") {
             const grow = Math.min(1.0, t * 2.8);
             const fanSpread = (rb.ang - Math.floor(rb.ang / (Math.PI * 2)) * Math.PI * 2);
+            const dirMul = rb.swirl < 0 ? -1.4 : rb.swirl > 4 ? 1.3 : 1.0;
+            const liftScale = rb.hSpd > 0 ? rb.hSpd : 5.4;
             for (let k = 0; k < rb.segs; k++) {
               const s = (k / (rb.segs - 1)) * grow;
-              const sway = Math.sin(s * 5.2 - elapsed * 5.5 + rb.phase * 1.9) * (0.45 + s * 1.15);
+              const sway = Math.sin(s * 5.2 - elapsed * 5.5 * dirMul + rb.phase * 1.9) * (0.45 + s * 1.15);
               const arc = s * rb.rad * 1.15;
-              const lift = Math.pow(s, 0.72) * 5.4 + Math.sin(s * Math.PI) * 1.9;
+              const lift = Math.pow(s, 0.72) * liftScale + Math.sin(s * Math.PI) * (liftScale * 0.35);
               rb.pts[k].set(
                 rb.ox + Math.sin(fanSpread) * arc + Math.cos(fanSpread) * sway,
                 rb.oy + 0.35 + lift,
-                rb.oz - Math.abs(Math.cos(fanSpread)) * arc * 0.72 + Math.sin(elapsed * 3.0 + rb.phase) * s * 0.65
+                rb.oz - Math.abs(Math.cos(fanSpread)) * arc * 0.72 + Math.sin(elapsed * 3.0 * dirMul + rb.phase) * s * 0.65
               );
             }
           } else {
@@ -2819,24 +3037,45 @@
       this.pools.star.clear();
       this.pools.flutter.clear();
       for (const arr of [this.slashes, this.weapons, this.sigils, this.gyros, this.tornadoes, this.shells, this.fireballs, this.waves, this.crystals, this.debris, this.bolts, this.ribbons, this.smokes, this.inks, this.flares]) {
-        for (const item of arr) { item.life = 0; item.mesh.visible = false; }
+        for (const item of arr) {
+          item.life = 0;
+          item.mesh.visible = false;
+          item.mesh.position.set(0, 0, 0);
+        }
       }
       for (const g of [this.blackHoles, this.lotuses, this.beams]) {
-        for (const item of g) { item.life = 0; item.group.visible = false; }
+        for (const item of g) {
+          item.life = 0;
+          item.group.visible = false;
+          item.group.position.set(0, 0, 0);
+        }
       }
       this._lightState.life = 0;
       this.vfxLight.intensity = 0;
+      this.vfxLight.position.set(0, 2, 0);
       this.root.visible = false;
       this._isIdle = true;
       this._lastStats = { activeParticles: 0, activePrimitives: 0, totalPlayed: this.totalPlayed };
     }
   }
 
-  // ==================== 4. 100 MASTER CHOREOGRAPHED VFX COMBINING THE 1,000 ATOMS ====================
-  // Helper: Atom ID = familyIdx*100 + variantIdx*10 + paletteIdx + 1
-  const A = (f, v, p) => f * 100 + v * 10 + p + 1;
+  // ==================== 4. 3,000 MASTER CHOREOGRAPHED VFX COMBINING THE 10,000 ATOMS ====================
+  // Helper: Atom ID = familyIdx*1000 + variantIdx*100 + paletteIdx*5 + modIdx + 1
+  const _clampIdx = (val, max) => {
+    const n = Number(val);
+    if (Number.isNaN(n) || n <= 0) return 0;
+    if (n >= max) return max;
+    return Math.trunc(n);
+  };
+  const A = (f, v, p, m = 0) =>
+    typeof root.vfxAtomId === "function"
+      ? root.vfxAtomId(f, v, p, m)
+      : _clampIdx(f, 9) * 1000 +
+        _clampIdx(v, 9) * 100 +
+        _clampIdx(p, 19) * 5 +
+        _clampIdx(m, 4) + 1;
   // Families: 0=slash, 1=weapon, 2=sigil, 3=gyro, 4=construct, 5=eruption, 6=lightning, 7=ribbon, 8=contrast, 9=particles
-  // Palettes: 0=inferno, 1=glacial, 2=storm, 3=arcane, 4=void, 5=solar, 6=verdant, 7=sakura, 8=kitsune, 9=crimson
+  // Palettes: 0..19 (0..9 core + 10..19 HDR expansion); Modifiers: 0=standard, 1=giant, 2=twin, 3=spiral, 4=hyper
 
   const MASTER_DEFS = [
     // 1. FIRE (001-010)
@@ -2976,6 +3215,514 @@
       desc: m[5],
     };
   });
+
+  // ==================== 5. DETERMINISTIC 2,900-RECIPE MASTER VFX COMPOSER (#0101-#3000) ====================
+  (function composeMasterCatalog() {
+    const ATOM_BY_ID = root.VFX_ATOM_BY_ID || Object.create(null);
+    const canonSig = (stages) =>
+      stages
+        .map(
+          (st) =>
+            st.t.toFixed(2) +
+            ":" +
+            st.atom +
+            ":" +
+            st.s.toFixed(2) +
+            ":" +
+            (st.ox || 0).toFixed(1) +
+            ":" +
+            (st.oy || 0).toFixed(1) +
+            ":" +
+            (st.oz || 0).toFixed(1) +
+            ":" +
+            (st.yawOff || 0).toFixed(2)
+        )
+        .join("|");
+
+    const usedKeys = new Set();
+    const usedNames = new Set();
+    const usedSigs = new Set();
+    for (let i = 0; i < VFX_CATALOG.length; i++) {
+      usedKeys.add(VFX_CATALOG[i].key);
+      usedNames.add(VFX_CATALOG[i].name);
+      usedSigs.add(canonSig(VFX_CATALOG[i].stages));
+    }
+
+    let seed = 0x5f3759df;
+    const rand = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const randInt = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
+    const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+    const round2 = (v) => Math.round(v * 100) / 100;
+    const round1 = (v) => Math.round(v * 10) / 10;
+
+    const CAT_PROFILES = {
+      fire: {
+        palettes: [0, 10, 5, 9, 15, 19],
+        ant: [[8, 0], [8, 3], [2, 0], [2, 7], [3, 4], [1, 7]],
+        imp: [[0, 0], [0, 4], [0, 7], [4, 0], [4, 4], [4, 5], [4, 9], [5, 2], [5, 8], [1, 7]],
+        chn: [[7, 4], [7, 9], [3, 0], [3, 8], [0, 5], [5, 5], [6, 7]],
+        aft: [[9, 1], [9, 4], [9, 8], [9, 9], [8, 4], [3, 0]],
+        anchor8: [0, 1, 3, 4, 9],
+        prefixes: [
+          ["hoa_nguc", "Hỏa Ngục"], ["xich_diem", "Xích Diễm"], ["liet_hoa", "Liệt Hỏa"], ["phuong_hoang", "Phượng Hoàng"],
+          ["dung_nham", "Dung Nham"], ["thien_thach", "Thiên Thạch"], ["cuong_viem", "Cuồng Viêm"], ["thanh_viem", "Thanh Viêm"],
+          ["thieu_dot", "Thiêu Đốt"], ["hoang_hon", "Hoàng Hôn"], ["long_viem", "Long Viêm"], ["tinh_hoa", "Tinh Hỏa"],
+          ["hac_diem", "Hắc Diễm"], ["bich_hoa", "Bích Hỏa"], ["cuu_u", "Cửu U"], ["phan_thien", "Phần Thiên"],
+        ],
+        cores: [
+          ["tram", "Trảm"], ["boc_pha", "Bộc Phá"], ["tru_quang", "Trụ Quang"], ["vong_xoay", "Vòng Xoáy"],
+          ["dia_chan", "Địa Chấn"], ["thien_vu", "Thiên Vũ"], ["long_tuc", "Long Tức"], ["phap_tran", "Pháp Trận"],
+          ["vu_no", "Vụ Nổ"], ["kiem_anh", "Kiếm Ảnh"], ["con_loc", "Cơn Lốc"], ["hoa_cau", "Hỏa Cầu"],
+          ["nhat_kich", "Nhất Kích"], ["lien_hoan", "Liên Hoàn"], ["tinh_the", "Tinh Thể"], ["bao_tap", "Bão Táp"],
+        ],
+        suffixes: [
+          ["tan_tro", "Tàn Tro"], ["vo_cuc", "Vô Cực"], ["khuynh_thanh", "Khuynh Thành"], ["tuyet_dinh", "Tuyệt Đỉnh"],
+          ["doat_menh", "Đoạt Mệnh"], ["phan_quyet", "Phán Quyết"], ["luu_tinh", "Lưu Tinh"], ["thien_dia", "Thiên Địa"],
+          ["liet_khong", "Liệt Không"], ["cuong_no", "Cuồng Nộ"], ["liet_tran", "Liệt Trận"], ["bat_diet", "Bất Diệt"],
+          ["vinh_hang", "Vĩnh Hằng"], ["huy_diet", "Hủy Diệt"],
+        ],
+      },
+      ice: {
+        palettes: [1, 11, 17, 3, 18, 8],
+        ant: [[2, 4], [8, 7], [3, 4], [2, 8], [8, 6], [1, 3]],
+        imp: [[5, 0], [5, 1], [5, 3], [5, 4], [5, 9], [4, 0], [4, 3], [4, 5], [0, 9], [1, 3]],
+        chn: [[7, 8], [3, 1], [3, 9], [5, 6], [0, 2], [1, 4], [7, 0]],
+        aft: [[9, 3], [9, 2], [9, 8], [8, 7], [3, 0], [3, 6]],
+        anchor8: [1, 6, 7, 8, 9],
+        prefixes: [
+          ["han_bang", "Hàn Băng"], ["suong_gia", "Sương Giá"], ["tuyet_vuc", "Tuyết Vực"], ["am_do", "Âm Độ"],
+          ["thien_son", "Thiên Sơn"], ["bang_ha", "Băng Hà"], ["huyen_bang", "Huyền Băng"], ["thuy_tinh", "Thủy Tinh"],
+          ["tuyet_nguyet", "Tuyết Nguyệt"], ["lam_ngoc", "Lam Ngọc"], ["dong_cung", "Đông Cứng"], ["cuc_han", "Cực Hàn"],
+          ["co_han", "Cô Hàn"], ["bang_phong", "Băng Phong"], ["tuyet_hoa", "Tuyết Hoa"], ["nguyet_han", "Nguyệt Hàn"],
+        ],
+        cores: [
+          ["ket_gioi", "Kết Giới"], ["tinh_the", "Tinh Thể"], ["thuong_hai", "Thương Hải"], ["tru_bang", "Trụ Băng"],
+          ["tuong_thanh", "Tường Thành"], ["mua_giao", "Mưa Giáo"], ["nhan_tram", "Nhẫn Trảm"], ["man_da_la", "Mạn Đà La"],
+          ["con_bao", "Cơn Bão"], ["vong_xoay", "Vòng Xoáy"], ["gai_nhon", "Gai Nhọn"], ["guom_bang", "Gươm Băng"],
+          ["mach_phun", "Mạch Phun"], ["pha_vo", "Phá Vỡ"], ["thien_cau", "Thiên Cầu"], ["suong_mu", "Sương Mù"],
+        ],
+        suffixes: [
+          ["vinh_cuu", "Vĩnh Cửu"], ["tinh_lang", "Tĩnh Lặng"], ["vo_tan", "Vô Tận"], ["lanh_leo", "Lạnh Lẽo"],
+          ["tram_nam", "Trăm Năm"], ["bac_cuc", "Bắc Cực"], ["tuyet_doi", "Tuyệt Đối"], ["ngung_dong", "Ngưng Đọng"],
+          ["thanh_khiet", "Thanh Khiết"], ["chieu_sang", "Chiếu Sáng"], ["vo_vun", "Vỡ Vụn"], ["phong_an", "Phong Ấn"],
+          ["han_thien", "Hàn Thiên"], ["thau_xuong", "Thấu Xương"],
+        ],
+      },
+      lightning: {
+        palettes: [2, 12, 8, 10, 13, 18],
+        ant: [[2, 5], [2, 9], [8, 3], [8, 2], [3, 4], [6, 1]],
+        imp: [[6, 0], [6, 1], [6, 4], [6, 7], [6, 8], [4, 0], [4, 7], [4, 9], [0, 2], [0, 8]],
+        chn: [[6, 2], [6, 3], [6, 6], [6, 9], [3, 0], [3, 9], [7, 5]],
+        aft: [[9, 1], [9, 8], [9, 9], [9, 2], [3, 6], [8, 6]],
+        anchor8: [1, 2, 3, 6, 9],
+        prefixes: [
+          ["thien_loi", "Thiên Lôi"], ["cuong_dien", "Cuồng Điện"], ["ho_quang", "Hồ Quang"], ["tesla", "Tesla"],
+          ["sieu_ap", "Siêu Áp"], ["loi_quang", "Lôi Quang"], ["sam_set", "Sấm Sét"], ["xung_tu", "Xung Từ"],
+          ["van_dien", "Vạn Điện"], ["hoang_kim", "Hoàng Kim"], ["bach_loi", "Bạch Lôi"], ["cuu_thien", "Cửu Thiên"],
+          ["tu_dien", "Từ Điện"], ["tinh_dien", "Tĩnh Điện"], ["plasma", "Plasma"], ["cao_the", "Cao Thế"],
+        ],
+        cores: [
+          ["phan_nhanh", "Phân Nhánh"], ["luoi_set", "Lưới Sét"], ["chuoi_xich", "Chuỗi Xích"], ["phap_tran", "Pháp Trận"],
+          ["cuc_quang", "Cực Quang"], ["loi_kiem", "Lôi Kiếm"], ["phao_ion", "Pháo Ion"], ["long_giam", "Lồng Giam"],
+          ["mang_nhen", "Mạng Nhện"], ["xoay_bao", "Xoáy Bão"], ["vong_quy_dao", "Vòng Quỹ Đạo"], ["tia_xa", "Tia Xạ"],
+          ["hac_nhan", "Hạch Nhân"], ["xung_chan", "Xung Chấn"], ["loi_tru", "Lôi Trụ"], ["sieu_tai", "Siêu Tải"],
+        ],
+        suffixes: [
+          ["giang_the", "Giáng Thế"], ["lien_hoan", "Liên Hoàn"], ["tuc_thoi", "Tức Thời"], ["vo_han", "Vô Hạn"],
+          ["huy_diet", "Hủy Diệt"], ["xuyen_thau", "Xuyên Thấu"], ["chan_dong", "Chấn Động"], ["quang_toc", "Quang Tốc"],
+          ["cuong_bao", "Cuồng Bạo"], ["ap_dao", "Áp Đảo"], ["thien_phat", "Thiên Phạt"], ["tu_truong", "Từ Trường"],
+          ["cuc_han", "Cực Hạn"], ["xich_long", "Xích Long"],
+        ],
+      },
+      arcane: {
+        palettes: [3, 13, 4, 8, 11, 7],
+        ant: [[2, 0], [2, 1], [2, 8], [3, 4], [8, 2], [2, 6]],
+        imp: [[3, 1], [3, 2], [4, 2], [4, 3], [4, 4], [4, 5], [1, 4], [1, 9], [0, 5], [5, 4]],
+        chn: [[7, 0], [7, 2], [7, 5], [7, 7], [3, 3], [5, 6], [6, 2]],
+        aft: [[9, 2], [9, 5], [9, 8], [9, 0], [2, 8], [3, 7]],
+        anchor8: [1, 2, 6, 8, 9],
+        prefixes: [
+          ["huyen_bi", "Huyền Bí"], ["ma_phap", "Ma Pháp"], ["co_ngu", "Cổ Ngữ"], ["thoi_khong", "Thời Không"],
+          ["tinh_tu", "Tinh Tú"], ["ngan_ha", "Ngân Hà"], ["lang_kinh", "Lăng Kính"], ["bi_truyen", "Bí Truyền"],
+          ["hoan_ao", "Hoán Ảo"], ["tu_vi", "Tử Vi"], ["thang_hoa", "Thăng Hoa"], ["luan_hoi", "Luân Hồi"],
+          ["tinh_van", "Tinh Vân"], ["thai_co", "Thái Cổ"], ["phap_su", "Pháp Sư"], ["ao_anh", "Ảo Ảnh"],
+        ],
+        cores: [
+          ["phap_tran", "Pháp Trận"], ["cong_sao", "Cổng Sao"], ["banh_rang", "Bánh Răng"], ["bia_da", "Bia Đá"],
+          ["suoi_ma", "Suối Ma"], ["thien_cau", "Thiên Cầu"], ["kiem_anh", "Kiếm Ảnh"], ["sao_bang", "Sao Băng"],
+          ["ket_gioi", "Kết Giới"], ["loi_nang", "Lõi Năng"], ["chuoi_dna", "Chuỗi DNA"], ["da_sac", "Đa Sắc"],
+          ["quy_dao", "Quỹ Đạo"], ["luan_ban", "Luân Bàn"], ["tinh_linh", "Tinh Linh"], ["anh_sang", "Ánh Sáng"],
+        ],
+        suffixes: [
+          ["ngan_nam", "Ngàn Năm"], ["vinh_vien", "Vĩnh Viễn"], ["da_chieu", "Đa Chiều"], ["khoi_nguyen", "Khởi Nguyên"],
+          ["ngung_dong", "Ngưng Đọng"], ["thang_thien", "Thăng Thiên"], ["huyen_ao", "Huyền Ảo"], ["vo_tan", "Vô Tận"],
+          ["tinh_khi", "Tinh Khí"], ["ky_nguyen", "Kỷ Nguyên"], ["bien_ao", "Biến Ảo"], ["tuyet_dieu", "Tuyệt Diệu"],
+          ["cuu_trung", "Cửu Trùng"], ["khai_mo", "Khai Mở"],
+        ],
+      },
+      void: {
+        palettes: [4, 14, 9, 8, 13, 18],
+        ant: [[8, 2], [8, 7], [8, 8], [2, 3], [8, 1], [3, 4]],
+        imp: [[4, 1], [4, 3], [4, 4], [0, 7], [0, 9], [1, 0], [1, 2], [5, 2], [5, 4], [6, 4]],
+        chn: [[8, 9], [7, 2], [7, 6], [3, 9], [5, 6], [6, 0], [1, 5]],
+        aft: [[8, 6], [9, 5], [9, 9], [9, 1], [8, 9], [3, 4]],
+        anchor8: [0, 1, 2, 5, 6, 7, 8, 9],
+        prefixes: [
+          ["hu_khong", "Hư Không"], ["hac_am", "Hắc Ám"], ["vuc_tham", "Vực Thẳm"], ["vo_cuc", "Vô Cực"],
+          ["oan_hon", "Oan Hồn"], ["nhat_thuc", "Nhật Thực"], ["ac_mong", "Ác Mộng"], ["u_minh", "U Minh"],
+          ["doat_hon", "Đoạt Hồn"], ["diet_the", "Diệt Thế"], ["bong_dem", "Bóng Đêm"], ["am_anh", "Ám Ảnh"],
+          ["tu_than", "Tử Thần"], ["ta_khi", "Tà Khí"], ["hac_dien", "Hắc Diện"], ["tuyet_vong", "Tuyệt Vọng"],
+        ],
+        cores: [
+          ["ho_den", "Hố Đen"], ["luoi_hai", "Lưỡi Hái"], ["thien_nhan", "Thiên Nhãn"], ["vet_nut", "Vết Nứt"],
+          ["muc_den", "Mực Đen"], ["xuc_tu", "Xúc Tu"], ["phong_an", "Phong Ấn"], ["loi_nguyen", "Lời Nguyền"],
+          ["tru_vuc", "Trụ Vực"], ["man_suong", "Màn Sương"], ["anh_tram", "Ảnh Trảm"], ["bia_da", "Bia Đá"],
+          ["vong_hut", "Vòng Hút"], ["chieu_sau", "Chiều Sâu"], ["mua_kiem", "Mưa Kiếm"], ["long_giam", "Lồng Giam"],
+        ],
+        suffixes: [
+          ["nuot_chung", "Nuốt Chửng"], ["tan_the", "Tận Thế"], ["sup_do", "Sụp Đổ"], ["vo_hinh", "Vô Hình"],
+          ["tuyet_diet", "Tuyệt Diệt"], ["am_u", "Âm U"], ["vinh_hang", "Vĩnh Hằng"], ["tan_bien", "Tan Biến"],
+          ["kinh_hoang", "Kinh Hoàng"], ["huyen_bi", "Huyền Bí"], ["tram_luan", "Trầm Luân"], ["co_doc", "Cô Độc"],
+          ["vo_day", "Vô Đáy"], ["khac_nghiet", "Khắc Nghiệt"],
+        ],
+      },
+      holy: {
+        palettes: [5, 15, 12, 6, 7, 10],
+        ant: [[2, 6], [2, 8], [2, 1], [2, 9], [3, 3], [8, 6]],
+        imp: [[4, 2], [4, 3], [4, 4], [4, 5], [4, 7], [4, 9], [1, 1], [1, 9], [0, 5], [0, 6]],
+        chn: [[3, 7], [3, 5], [3, 0], [3, 3], [7, 0], [7, 5], [1, 0]],
+        aft: [[9, 0], [9, 2], [9, 8], [9, 9], [3, 6], [9, 5]],
+        anchor8: [1, 5, 6, 7],
+        prefixes: [
+          ["thanh_quang", "Thánh Quang"], ["thien_su", "Thiên Sứ"], ["hoang_kim", "Hoàng Kim"], ["thai_duong", "Thái Dương"],
+          ["huyen_quang", "Huyền Quang"], ["thanh_tay", "Thanh Tẩy"], ["quang_minh", "Quang Minh"], ["bach_kim", "Bạch Kim"],
+          ["cuu_roi", "Cứu Rỗi"], ["an_sung", "Ân Sủng"], ["thien_gioi", "Thiên Giới"], ["thanh_vuc", "Thánh Vực"],
+          ["phuoc_lanh", "Phước Lành"], ["hao_quang", "Hào Quang"], ["linh_quang", "Linh Quang"], ["tri_lieu", "Trị Liệu"],
+        ],
+        cores: [
+          ["vuong_mien", "Vương Miện"], ["thanh_kiem", "Thánh Kiếm"], ["dai_sen", "Đài Sen"], ["phao_quang", "Pháo Quang"],
+          ["mat_troi", "Mặt Trời"], ["suoi_nguon", "Suối Nguồn"], ["vanh_dai", "Vành Đai"], ["ket_gioi", "Kết Giới"],
+          ["mua_sao", "Mưa Sao"], ["truc_quang", "Trục Quang"], ["canh_hoa", "Cánh Hoa"], ["dong_ho", "Đồng Hồ"],
+          ["song_am", "Sóng Âm"], ["van_kiem", "Vạn Kiếm"], ["tru_thanh", "Trụ Thánh"], ["tam_an", "Tâm Ấn"],
+        ],
+        suffixes: [
+          ["giang_the", "Giáng Thế"], ["bat_kha_xam", "Bất Khả Xâm"], ["hoi_sinh", "Hồi Sinh"], ["ruc_ro", "Rực Rỡ"],
+          ["ban_phuoc", "Ban Phước"], ["vien_man", "Viên Mãn"], ["thanh_khiet", "Thanh Khiết"], ["chieu_roi", "Chiếu Rọi"],
+          ["trang_le", "Tráng Lệ"], ["thien_dinh", "Thiên Đỉnh"], ["vinh_quang", "Vinh Quang"], ["vo_cuc", "Vô Cực"],
+          ["thang_thien", "Thăng Thiên"], ["toan_nang", "Toàn Năng"],
+        ],
+      },
+      nature: {
+        palettes: [6, 16, 7, 14, 5, 17],
+        ant: [[2, 6], [8, 0], [8, 3], [8, 6], [2, 7], [3, 3]],
+        imp: [[4, 2], [4, 0], [4, 5], [4, 9], [5, 7], [5, 0], [5, 3], [0, 4], [0, 3], [1, 4]],
+        chn: [[7, 4], [7, 5], [7, 8], [3, 8], [5, 6], [3, 0], [7, 0]],
+        aft: [[9, 0], [9, 5], [9, 3], [8, 6], [9, 2], [3, 6]],
+        anchor8: [0, 3, 5, 6, 7],
+        prefixes: [
+          ["thien_nhien", "Thiên Nhiên"], ["co_moc", "Cổ Mộc"], ["doc_to", "Độc Tố"], ["ngoc_bich", "Ngọc Bích"],
+          ["linh_hoa", "Linh Hoa"], ["dai_ngan", "Đại Ngàn"], ["bao_tu", "Bào Tử"], ["noc_doc", "Nọc Độc"],
+          ["luc_bao", "Lục Bảo"], ["xuan_phong", "Xuân Phong"], ["sakura", "Sakura"], ["tinh_linh", "Tinh Linh"],
+          ["axit", "Axit"], ["rong_reu", "Rong Rêu"], ["rung_ram", "Rừng Rậm"], ["thao_moc", "Thảo Mộc"],
+        ],
+        cores: [
+          ["day_leo", "Dây Leo"], ["gai_nhon", "Gai Nhọn"], ["hoa_sen", "Hoa Sen"], ["dom_dom", "Đom Đóm"],
+          ["canh_hoa", "Cánh Hoa"], ["mach_phun", "Mạch Phun"], ["voi_rong", "Vòi Rồng"], ["tinh_the", "Tinh Thể"],
+          ["dia_cua", "Đĩa Cưa"], ["lan_song", "Làn Sóng"], ["nguyet_dao", "Nguyệt Đao"], ["dam_may", "Đám Mây"],
+          ["hat_giong", "Hạt Giống"], ["la_rung", "Lá Rừng"], ["bia_co", "Bia Cổ"], ["vong_linh", "Vòng Linh"],
+        ],
+        suffixes: [
+          ["no_ro", "Nở Rộ"], ["troi_buoc", "Trói Buộc"], ["phat_tan", "Phát Tán"], ["sinh_soi", "Sinh Sôi"],
+          ["an_mon", "Ăn Mòn"], ["mua_xuan", "Mùa Xuân"], ["nguyen_sinh", "Nguyên Sinh"], ["tu_than", "Tử Thần"],
+          ["xanh_tham", "Xanh Thẳm"], ["huong_dem", "Hương Đêm"], ["cuong_phong", "Cuồng Phong"], ["bat_diet", "Bất Diệt"],
+          ["hoang_da", "Hoang Dã"], ["linh_khi", "Linh Khí"],
+        ],
+      },
+      water: {
+        palettes: [17, 1, 10, 8, 14, 11],
+        ant: [[2, 9], [8, 6], [8, 7], [2, 6], [3, 6], [2, 4]],
+        imp: [[4, 8], [4, 5], [4, 0], [4, 3], [0, 4], [0, 3], [5, 0], [5, 1], [1, 3], [4, 2]],
+        chn: [[7, 2], [7, 4], [7, 6], [7, 5], [3, 3], [3, 6], [6, 0]],
+        aft: [[9, 7], [9, 5], [9, 3], [9, 2], [9, 1], [8, 7]],
+        anchor8: [5, 6, 7, 8, 9],
+        prefixes: [
+          ["thuy_trieu", "Thủy Triều"], ["dai_duong", "Đại Dương"], ["song_than", "Sóng Thần"], ["gieng_ngoc", "Giếng Ngọc"],
+          ["bich_thuy", "Bích Thủy"], ["mua_giong", "Mưa Giông"], ["thuy_long", "Thủy Long"], ["hac_thuy", "Hắc Thủy"],
+          ["suong_lanh", "Sương Lạnh"], ["bong_bong", "Bong Bóng"], ["thuy_quai", "Thủy Quái"], ["hai_luu", "Hải Lưu"],
+          ["ngan_giang", "Ngân Giang"], ["bach_thuy", "Bạch Thủy"], ["thac_do", "Thác Đổ"], ["ho_nuoc", "Hồ Nước"],
+        ],
+        cores: [
+          ["xoay_nuoc", "Xoáy Nước"], ["cot_nuoc", "Cột Nước"], ["song_cuon", "Sóng Cuộn"], ["man_mua", "Màn Mưa"],
+          ["suoi_phun", "Suối Phun"], ["luoi_kiem", "Lưỡi Kiếm"], ["ket_tinh", "Kết Tinh"], ["truong_luc", "Trường Lực"],
+          ["lan_song", "Làn Sóng"], ["rong_nuoc", "Rồng Nước"], ["giot_suong", "Giọt Sương"], ["vong_go", "Vòng Gợn"],
+          ["thuy_cau", "Thủy Cầu"], ["tuyet_suong", "Tuyết Sương"], ["tia_set", "Tia Sét"], ["bien_khoi", "Biển Khơi"],
+        ],
+        suffixes: [
+          ["cuon_cuon", "Cuồn Cuộn"], ["tung_toe", "Tung Tóe"], ["sau_tham", "Sâu Thẳm"], ["xoi_xa", "Xối Xả"],
+          ["bao_phu", "Bao Phủ"], ["tuc_thoi", "Tức Thời"], ["vo_bo", "Vô Bờ"], ["thanh_loc", "Thanh Lọc"],
+          ["mat_lanh", "Mát Lạnh"], ["trong_veo", "Trong Veo"], ["chay_xiet", "Chảy Xiết"], ["lang_co", "Làng Cổ"],
+          ["menh_mong", "Mênh Mông"], ["song_sanh", "Sóng Sánh"],
+        ],
+      },
+      combat: {
+        palettes: [9, 18, 0, 5, 15, 12],
+        ant: [[8, 1], [8, 2], [8, 3], [2, 7], [2, 8], [8, 0]],
+        imp: [[0, 0], [0, 2], [0, 3], [0, 6], [0, 8], [1, 0], [1, 1], [1, 2], [1, 8], [5, 8]],
+        chn: [[0, 5], [0, 7], [1, 5], [1, 6], [3, 8], [5, 5], [6, 6], [7, 4]],
+        aft: [[9, 1], [9, 8], [9, 9], [3, 0], [8, 1], [8, 4]],
+        anchor8: [0, 1, 2, 3, 4, 9],
+        prefixes: [
+          ["chien_than", "Chiến Thần"], ["huyet_chien", "Huyết Chiến"], ["cuong_no", "Cuồng Nộ"], ["kiem_thanh", "Kiếm Thánh"],
+          ["bach_chien", "Bách Chiến"], ["vo_song", "Vô Song"], ["chi_mang", "Chí Mạng"], ["tuyet_ky", "Tuyệt Kỹ"],
+          ["thiet_giap", "Thiết Giáp"], ["sat_khi", "Sát Khí"], ["doc_co", "Độc Cô"], ["pha_giap", "Phá Giáp"],
+          ["luyen_thep", "Luyện Thép"], ["cuong_phong", "Cuồng Phong"], ["truy_sat", "Truy Sát"], ["phan_don", "Phản Đòn"],
+        ],
+        cores: [
+          ["lien_tram", "Liên Trảm"], ["mua_kiem", "Mưa Kiếm"], ["song_kiem", "Song Kiếm"], ["dai_kiem", "Đại Kiếm"],
+          ["long_kiem", "Lồng Kiếm"], ["dia_chan", "Địa Chấn"], ["tia_lua", "Tia Lửa"], ["phi_tieu", "Phi Tiêu"],
+          ["ho_da", "Hố Đá"], ["song_thuong", "Song Thương"], ["dao_gam", "Dao Găm"], ["van_kiem", "Vạn Kiếm"],
+          ["trung_kich", "Trúng Kích"], ["luot_bong", "Lướt Bóng"], ["pha_thien", "Phá Thiên"], ["bao_kiem", "Bão Kiếm"],
+        ],
+        suffixes: [
+          ["ket_lieu", "Kết Liễu"], ["toi_thuong", "Tối Thượng"], ["toan_dien", "Toàn Diện"], ["sieu_toc", "Siêu Tốc"],
+          ["vo_dich", "Vô Địch"], ["bat_bai", "Bất Bại"], ["xuyen_tam", "Xuyên Tâm"], ["dap_nat", "Đập Nát"],
+          ["phan_quyet", "Phán Quyết"], ["doat_menh", "Đoạt Mệnh"], ["huy_diet", "Hủy Diệt"], ["tung_hoanh", "Tung Hoành"],
+          ["dinh_cao", "Đỉnh Cao"], ["khong_khoan", "Không Khoan Nhượng"],
+        ],
+      },
+      prophunt: {
+        palettes: [8, 19, 5, 7, 13, 12],
+        ant: [[2, 2], [2, 9], [2, 6], [8, 7], [8, 1], [2, 1]],
+        imp: [[4, 6], [4, 2], [4, 3], [4, 5], [1, 9], [0, 8], [3, 1], [3, 7], [7, 1], [5, 0]],
+        chn: [[7, 3], [7, 0], [3, 0], [3, 3], [3, 9], [6, 0], [6, 3]],
+        aft: [[9, 6], [9, 5], [9, 2], [9, 0], [9, 8], [9, 9]],
+        anchor8: [1, 5, 6, 7, 9],
+        prefixes: [
+          ["lang_cao", "Làng Cáo"], ["ho_ly", "Hồ Ly"], ["den_long", "Đèn Lồng"], ["gieng_ngoc", "Giếng Ngọc"],
+          ["linh_hoa", "Linh Hỏa"], ["hoang_hon", "Hoàng Hôn"], ["le_hoi", "Lễ Hội"], ["giao_thoi", "Giao Thời"],
+          ["den_thieng", "Đền Thiêng"], ["anh_trang", "Ánh Trăng"], ["phe_tron", "Phe Trốn"], ["tho_san", "Thợ Săn"],
+          ["cuu_vi", "Cửu Vĩ"], ["treu_nguoi", "Trêu Ngươi"], ["bien_hoa", "Biến Hóa"], ["huyen_dem", "Huyền Đêm"],
+        ],
+        cores: [
+          ["duoi_lua", "Đuôi Lửa"], ["sonar", "Sonar"], ["phao_giay", "Pháo Giấy"], ["phong_an", "Phong Ấn"],
+          ["chuong_dem", "Chuông Đêm"], ["dai_sen", "Đài Sen"], ["phao_hoa", "Pháo Hoa"], ["van_kiem", "Vạn Kiếm"],
+          ["dom_dom", "Đom Đóm"], ["canh_dao", "Cánh Đào"], ["vong_quet", "Vòng Quét"], ["long_giam", "Lồng Giam"],
+          ["tinh_linh", "Tinh Linh"], ["ngan_sao", "Ngàn Sao"], ["thien_cau", "Thiên Cầu"], ["ban_phuoc", "Ban Phước"],
+        ],
+        suffixes: [
+          ["dem_trang", "Đêm Trăng"], ["khieu_khich", "Khiêu Khích"], ["khoa_goc", "Khóa Góc"], ["san_moi", "Săn Mồi"],
+          ["huyen_ao", "Huyền Ảo"], ["ruc_chay", "Rực Cháy"], ["linh_thieng", "Linh Thiêng"], ["tu_tap", "Tụ Tập"],
+          ["bi_an", "Bí Ẩn"], ["bung_no", "Bung Nổ"], ["tuyet_my", "Tuyệt Mỹ"], ["van_dam", "Vạn Dặm"],
+          ["huyen_thoai", "Huyền Thoại"], ["mua_thu", "Mùa Thu"],
+        ],
+      },
+    };
+
+    const TIER_TAGS = [
+      ["nhi_thuc", "Nhị Thức"], ["tam_thuc", "Tam Thức"], ["tu_thuc", "Tứ Thức"],
+      ["ngu_thuc", "Ngũ Thức"], ["luc_thuc", "Lục Thức"], ["that_thuc", "Thất Thức"],
+      ["bat_thuc", "Bát Thức"], ["cuu_thuc", "Cửu Thức"], ["cuc_thuc", "Cực Thức"],
+      ["tuyet_thuc", "Tuyệt Thức"], ["chan_thuc", "Chân Thức"], ["nguyen_thuc", "Nguyên Thức"],
+    ];
+
+    const isNineRibbon = (f, v) => (f === 4 && v === 6) || (f === 7 && v === 1);
+    const modWeights = [0, 1, 2, 3, 4];
+
+    for (let n = 0; n < 2900; n++) {
+      const catObj = VFX_CATEGORIES[n % VFX_CATEGORIES.length];
+      const catId = catObj.id;
+      const prof = CAT_PROFILES[catId];
+      let committed = null;
+
+      for (let attempt = 0; attempt < 32 && !committed; attempt++) {
+        const palMain = prof.palettes[(n + attempt + randInt(0, prof.palettes.length - 1)) % prof.palettes.length];
+        const palAccent = prof.palettes[(prof.palettes.indexOf(palMain) + 1 + randInt(0, 2)) % prof.palettes.length];
+        const beatCount = 4 + randInt(0, 4); // 4..8 stages
+
+        const rawStages = [];
+        // Phase 1: Anticipation (t = 0.00..0.05)
+        const nAnt = beatCount >= 7 && rand() < 0.55 ? 2 : 1;
+        for (let k = 0; k < nAnt; k++) {
+          const [f, v] = pick(prof.ant);
+          const m = pick([0, 0, 3, 4]);
+          const pal = k === 0 ? palMain : palAccent;
+          rawStages.push({ t: k === 0 ? 0.0 : round2(0.01 + rand() * 0.04), f, v, pal, m, s: round2(0.82 + rand() * 0.28) });
+        }
+
+        // Phase 2: Impact (t = 0.06..0.18)
+        const nImp = beatCount >= 6 ? 2 : 1;
+        for (let k = 0; k < nImp; k++) {
+          const [f, v] = pick(prof.imp);
+          const m = modWeights[(n + k + attempt + randInt(0, 4)) % modWeights.length];
+          const pal = k === 0 ? palMain : palAccent;
+          const st = { t: round2(0.06 + k * 0.05 + rand() * 0.05), f, v, pal, m, s: round2(0.86 + rand() * 0.34) };
+          if ((f === 0 || f === 1 || f === 5 || f === 6) && rand() < 0.42) {
+            const ox = round1((rand() - 0.5) * 1.8);
+            const oz = round1((rand() - 0.5) * 1.8);
+            const yawOff = [0, 0.78, -0.78, 1.57, -1.57, 3.14][randInt(0, 5)];
+            if (ox !== 0) st.ox = ox;
+            if (oz !== 0) st.oz = oz;
+            if (yawOff !== 0) st.yawOff = yawOff;
+          }
+          rawStages.push(st);
+        }
+
+        // Phase 3: Chain (t = 0.16..0.34)
+        const remaining = beatCount - rawStages.length;
+        const nAft = remaining >= 3 ? 2 : 1;
+        const nChn = Math.max(1, remaining - nAft);
+        for (let k = 0; k < nChn; k++) {
+          const [f, v] = pick(prof.chn);
+          const m = pick([0, 2, 3, 4, 1]);
+          const pal = k % 2 === 0 ? palMain : palAccent;
+          const st = { t: round2(0.16 + k * 0.07 + rand() * 0.05), f, v, pal, m, s: round2(0.8 + rand() * 0.32) };
+          if ((f === 0 || f === 1 || f === 5 || f === 6) && rand() < 0.45) {
+            const ox = round1((rand() - 0.5) * 2.2);
+            const oz = round1((rand() - 0.5) * 2.2);
+            const oy = f === 0 ? round1(rand() * 0.5) : 0;
+            const yawOff = [0, 0.78, -0.78, 1.57, -1.57, 3.14][randInt(0, 5)];
+            if (ox !== 0) st.ox = ox;
+            if (oy !== 0) st.oy = oy;
+            if (oz !== 0) st.oz = oz;
+            if (yawOff !== 0) st.yawOff = yawOff;
+          }
+          rawStages.push(st);
+        }
+
+        // Phase 4: Aftermath (t = 0.24..0.48)
+        for (let k = 0; k < nAft; k++) {
+          const [f, v] = pick(prof.aft);
+          const m = pick([0, 1, 3, 4]);
+          const pal = k === 0 ? palMain : palAccent;
+          rawStages.push({ t: round2(Math.min(0.48, 0.24 + k * 0.1 + rand() * 0.09)), f, v, pal, m, s: round2(0.78 + rand() * 0.32) });
+        }
+
+        // Enforce pool-safety & anti-white-out invariants
+        let f4Count = 0;
+        const seenF4 = new Set();
+        let nineRibbonCount = 0;
+        let hasAnchor = false;
+
+        for (let k = 0; k < rawStages.length; k++) {
+          const st = rawStages[k];
+          if (st.f === 4) {
+            if (f4Count >= 2 || seenF4.has(st.v)) {
+              const rep = pick([[3, 0], [3, 1], [7, 0], [0, 3]]);
+              st.f = rep[0];
+              st.v = rep[1];
+            } else {
+              f4Count++;
+              seenF4.add(st.v);
+            }
+          }
+          if (isNineRibbon(st.f, st.v)) {
+            if (nineRibbonCount >= 1) {
+              st.f = 7;
+              st.v = 0;
+            } else {
+              nineRibbonCount++;
+            }
+          }
+          if (st.f === 8 || st.f === 1 || st.f === 5) hasAnchor = true;
+        }
+
+        if (!hasAnchor) {
+          rawStages[0].f = 8;
+          rawStages[0].v = pick(prof.anchor8);
+          rawStages[0].t = 0.0;
+          rawStages[0].s = 0.92;
+        }
+
+        // Separate anamorphic_flare (9,8) and cinema_impact_cue (9,9) if on same t
+        let flareIdx = -1;
+        let cueIdx = -1;
+        for (let k = 0; k < rawStages.length; k++) {
+          if (rawStages[k].f === 9 && rawStages[k].v === 8) flareIdx = k;
+          if (rawStages[k].f === 9 && rawStages[k].v === 9) cueIdx = k;
+        }
+        if (flareIdx !== -1 && cueIdx !== -1 && Math.abs(rawStages[flareIdx].t - rawStages[cueIdx].t) < 0.015) {
+          if (rawStages[cueIdx].t + 0.06 <= 0.48) rawStages[cueIdx].t = round2(rawStages[cueIdx].t + 0.06);
+          else rawStages[flareIdx].v = 2;
+        }
+
+        // Clamp scales & materialize atom IDs
+        const stages = rawStages.map((st) => {
+          let sc = Math.max(0.68, Math.min(1.28, st.s));
+          if (st.m === 1 || st.m === 2) sc = Math.min(sc, 1.05);
+          const atomId = A(st.f, st.v, st.pal, st.m);
+          const out = { t: Math.max(0, Math.min(0.48, round2(st.t))), atom: atomId, s: round2(sc) };
+          if (st.ox) out.ox = st.ox;
+          if (st.oy) out.oy = st.oy;
+          if (st.oz) out.oz = st.oz;
+          if (st.yawOff) out.yawOff = st.yawOff;
+          return out;
+        });
+
+        stages.sort((a, b) => a.t - b.t);
+        const sig = canonSig(stages);
+        if (usedSigs.has(sig)) continue;
+
+        const pPair = pick(prof.prefixes);
+        const cPair = pick(prof.cores);
+        const sPair = pick(prof.suffixes);
+        let key = catId + "_" + pPair[0] + "_" + cPair[0] + "_" + sPair[0];
+        let name = pPair[1] + " " + cPair[1] + " " + sPair[1];
+        if (attempt >= 10 || usedKeys.has(key) || usedNames.has(name)) {
+          const tier = TIER_TAGS[(n + attempt) % TIER_TAGS.length];
+          key = key + "_" + tier[0];
+          name = name + " · " + tier[1];
+        }
+        if (usedKeys.has(key) || usedNames.has(name)) continue;
+
+        const atomSet = [];
+        for (let k = 0; k < stages.length; k++) {
+          if (atomSet.indexOf(stages[k].atom) === -1) atomSet.push(stages[k].atom);
+        }
+        const antAtom = ATOM_BY_ID[stages[0].atom];
+        const impAtom = ATOM_BY_ID[stages[Math.min(1, stages.length - 1)].atom];
+        const chnAtom = ATOM_BY_ID[stages[Math.min(2, stages.length - 1)].atom];
+        const aftAtom = ATOM_BY_ID[stages[stages.length - 1].atom];
+        const heroMeta = impAtom || antAtom;
+        const desc =
+          "Khởi ấn " +
+          (antAtom ? antAtom.shortName : "Pháp Ấn") +
+          " kích hoạt " +
+          (impAtom ? impAtom.shortName : "Xung Kích") +
+          " [" +
+          (heroMeta ? heroMeta.paletteLabel : "HDR") +
+          "], nối chuỗi " +
+          (chnAtom ? chnAtom.shortName : "Liên Hoàn") +
+          " và kết màn " +
+          (aftAtom ? aftAtom.shortName : "Dư Chấn") +
+          ".";
+
+        committed = {
+          id: 101 + n,
+          key,
+          name,
+          cat: catId,
+          cA: heroMeta ? heroMeta.cCore : 0xffb84d,
+          cB: heroMeta ? heroMeta.cMid : 0x4df3d8,
+          atoms: atomSet,
+          stages,
+          desc,
+        };
+        usedKeys.add(key);
+        usedNames.add(name);
+        usedSigs.add(sig);
+        VFX_CATALOG.push(committed);
+      }
+
+      if (!committed) {
+        throw new Error("Failed to compose unique Master VFX at index " + n + " (" + catId + ")");
+      }
+    }
+  })();
 
   const BY_KEY = Object.create(null);
   const BY_ID = Object.create(null);

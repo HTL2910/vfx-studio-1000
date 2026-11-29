@@ -201,6 +201,7 @@
       if (!this.enabled) {
         this.renderer.setRenderTarget(null);
         this.renderer.render(this.scene, this.camera);
+        this.sceneCalls = this.renderer.info.render.calls;
         return;
       }
 
