@@ -141,7 +141,12 @@
     }
     .np-tag { font-size: 10px; font-weight: 800; color: var(--cyan); letter-spacing: 0.08em; }
     .np-title { margin: 2px 0; font-size: 15px; font-weight: 800; color: var(--gold); }
-    .np-desc { font-size: 11px; color: var(--muted); margin-bottom: 7px; }
+    .np-desc { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+    .np-char {
+      display: inline-block; margin-bottom: 7px; padding: 3px 8px; border-radius: 5px;
+      font-size: 10.5px; font-weight: 700; color: #ffe7a3;
+      background: rgba(255,184,77,0.12); border: 1px solid rgba(255,184,77,0.35);
+    }
     .np-chips { display: flex; flex-wrap: wrap; gap: 4px; }
     .atom-chip {
       padding: 3px 6px; border-radius: 4px; font-size: 9.5px; font-weight: 700;
@@ -195,6 +200,7 @@
       <button class="pill-btn" id="btnToggleDrawer">☰ Bank</button>
       <button class="pill-btn gold" id="btnRandomCombo">🎲 Combo 5</button>
       <button class="pill-btn active" id="btnBloom">✨ Bloom</button>
+      <button class="pill-btn active" id="btnChar">🧍 Target ON</button>
       <div>
         <h1>✨ 10,000 ATOMS → 3,000 MASTER VFX v4</h1>
         <small>10 Archetypes × 10 Variants × 20 Palettes × 5 Modifiers • Dark-Contrast HDR</small>
@@ -236,6 +242,7 @@
     <div class="np-tag" id="npTag">MASTER #0005 • FIRE (7 ATOMS)</div>
     <div class="np-title" id="npTitle">Thiên Thạch Giáng Lâm</div>
     <div class="np-desc" id="npDesc">Thiên thạch lao xuống đánh nứt địa chấn 20m, khói than đen & sóng nổ torus</div>
+    <div class="np-char" id="npCharState">🧍 Trạng thái: Sẵn Sàng (Idle)</div>
     <div class="np-chips" id="npChips"></div>
   </div>
 
@@ -257,6 +264,7 @@
   <script src="./js/bloom.js"></script>
   <script src="./js/vfx1000_atoms.js"></script>
   <script src="./js/vfx100.js"></script>
+  <script src="./js/vfx_character.js"></script>
   <script>
     (function () {
       "use strict";
@@ -382,6 +390,14 @@
 
       const composer = new window.HDRBloomComposer(renderer, scene, camera, THREE);
       let shakeMag = 0, shakeTime = 0;
+
+      const npCharEl = document.getElementById("npCharState");
+      const heroChar = new window.VFXCharacterController(scene, THREE, {
+        modelUrl: "./assets/models/vfx_hero.glb",
+        onStateChange: (st) => {
+          if (npCharEl) npCharEl.textContent = st.enabled ? st.label : "🧍 Nhân vật: Đã Ẩn";
+        },
+      });
 
       const engine = new window.VFX100Engine(scene, THREE, {
         onShake: (mag, dur) => { shakeMag = Math.max(shakeMag, mag); shakeTime = Math.max(shakeTime, dur || 0.3); },
@@ -590,11 +606,15 @@
       function triggerPreset(p, x = 0, y = 0.05, z = 0) {
         updateNowPlayingMaster(p);
         engine.play(p.id, x, y, z, { yaw: camYaw + Math.PI, scale: vfxScale });
+        heroChar.reactToPreset(p, x, y, z);
       }
 
       function triggerAtom(idOrKey, x = 0, y = 0.05, z = 0) {
         const a = engine.playAtom(idOrKey, x, y, z, { yaw: camYaw + Math.PI, scale: vfxScale });
-        if (a) updateNowPlayingAtom(a);
+        if (a) {
+          updateNowPlayingAtom(a);
+          heroChar.reactToAtom(a, x, y, z);
+        }
         return a;
       }
 
@@ -607,6 +627,7 @@
           window.vfxAtomId(f, Math.floor(Math.random() * 10), pal, Math.floor(Math.random() * modCount))
         );
         engine.playCombo(ids, x, y, z, { yaw: camYaw + Math.PI, scale: vfxScale });
+        heroChar.reactToCombo(ids, x, y, z);
         const palMeta = window.VFX_PALETTES[pal];
         npTag.textContent = `RANDOM COMBO • PALETTE: ${palMeta.label.toUpperCase()}`;
         npTitle.textContent = `Combo Ngẫu Nhiên 5 Atoms`;
@@ -777,9 +798,16 @@
         };
       });
 
+      const btnChar = document.getElementById("btnChar");
+      btnChar.onclick = () => {
+        heroChar.setEnabled(!heroChar.enabled);
+        btnChar.classList.toggle("active", heroChar.enabled);
+        btnChar.textContent = heroChar.enabled ? "🧍 Target ON" : "🧍 Target OFF";
+      };
+
       const btnAuto = document.getElementById("btnAutoShow");
       btnAuto.onclick = () => { autoShow = !autoShow; btnAuto.classList.toggle("active", autoShow); };
-      document.getElementById("btnClear").onclick = () => engine.clear();
+      document.getElementById("btnClear").onclick = () => { engine.clear(); heroChar.reset(); };
       function applyQuality(q) {
         engine.setQuality(q);
         const rawPr = window.devicePixelRatio || 1;
@@ -830,6 +858,7 @@
       window.__VFX100_LAB = {
         engine,
         composer,
+        character: heroChar,
         catalog: window.VFX_CATALOG,
         atoms: window.VFX_ATOMS_10000,
         atoms1000: window.VFX_ATOMS_1000,
@@ -950,6 +979,7 @@
         prev = now; elapsed += dt;
 
         if (scaleKnightMixer) scaleKnightMixer.update(dt);
+        heroChar.update(dt, elapsed);
         if (autoShow) {
           autoTimer -= dt;
           if (autoTimer <= 0) {

@@ -37,6 +37,22 @@ A standalone zero-dependency 3D WebGL HDR VFX library and virtualized studio (re
 
 ---
 
+## 🧍 Tương tác Nhân vật Blender 3D / Interactive Blender Hero Reactions
+
+Nhân vật `assets/models/vfx_hero.glb` (17 xương, dựng & rig bằng **Blender 4.5.0**) đứng tại tâm hiệu ứng với **9 trạng thái phản xạ** điều phối qua `js/vfx_character.js`: `Idle`, `Electrocuted`, `BurnPanic`, `Frozen`, `Knockback`, `VoidLift`, `HitStagger`, `WindBlown`, `Blessed`.
+
+| ⚡ Bị Giật Điện (`#0021 Thiên Lôi Giáng Thế`) | ❄️ Đóng Băng (`#0013 Trụ Băng Vĩnh Cửu`) |
+| :---: | :---: |
+| ![Character Electrocuted](./docs/previews/11_char_electrocuted.jpg) | ![Character Frozen](./docs/previews/12_char_frozen.jpg) |
+| *Co giật rung khung xương tần số cao kèm tia sét quấn quanh giáp (`Electrocuted`)* | *Khoanh tay thu người đóng băng trong khối tinh thể lục giác (`Frozen`)* |
+
+| 🌑 Hút Trọng Lực (`#0041 Hố Đen Nuốt Chửng`) | 🔥 Hất Văng & Cháy Hoảng Loạn (`#0005 Thiên Thạch`) |
+| :---: | :---: |
+| ![Character VoidLift](./docs/previews/13_char_void_lift.jpg) | ![Character Meteor Knockback & BurnPanic](./docs/previews/14_char_meteor_burn.jpg) |
+| *Lơ lửng không trọng lực giữa tâm hố đen (`VoidLift`)* | *Giật lùi Knockback 55ms hit-stop rồi nhảy múa dập lửa (`BurnPanic`)* |
+
+---
+
 ## Kiến trúc 4 tầng / Four-Tier Architecture
 
 1. **`js/vfx1000_atoms.js` — 10,000 Atomic VFX Registry (`VFX_ATOMS_10000`)**
@@ -131,11 +147,14 @@ vfx-studio-1000/
 ├── server.js                # Zero-dependency gzip static HTTP server
 ├── package.json
 ├── README.md
-├── docs/previews/           # Rendered HDR showcase captures (00..10)
+├── docs/previews/           # Rendered HDR showcase captures (00..14)
+├── tools/
+│   └── build_vfx_character_blender.py  # Blender 4.5.0 rig & 9 reaction clips exporter
 ├── js/
 │   ├── bloom.js             # Dual-octave HDRBloomComposer
 │   ├── vfx1000_atoms.js     # 10,000 Modular Atom Definitions (10×10×20×5)
 │   ├── vfx100.js            # Pooled WebGL VFX Engine + 3,000 Master Recipes
+│   ├── vfx_character.js     # Interactive Hero Reaction Controller & Status Shaders
 │   └── lib/                 # Three.js, GLTFLoader, MeshoptDecoder
-└── assets/models/           # Scale reference 3D props (house, pine, hunter_knight)
+└── assets/models/           # vfx_hero.glb (17-bone interactive hero) & village props
 ```
