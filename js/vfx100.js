@@ -728,7 +728,7 @@
       };
       for (let i = 0; i < n; i++) {
         const mat = new THREE.ShaderMaterial({
-          customProgramCacheKey: () => "vfx_weapon",
+          customProgramCacheKey: () => "vfx_weapon_v2",
           uniforms: {
             uAlpha: { value: 1 }, uTime: { value: 0 },
             uColorCore: { value: new THREE.Color(0xfff59d) },
@@ -736,9 +736,10 @@
             uColorDark: { value: new THREE.Color(0x1a0604) },
           },
           vertexShader: `
-            varying vec3 vNormal; varying vec3 vView; varying vec2 vUv;
+            varying vec3 vNormal; varying vec3 vView; varying vec2 vUv; varying vec3 vObjPos;
             void main() {
               vUv = uv;
+              vObjPos = position;
               vec4 mv = modelViewMatrix * vec4(position, 1.0);
               vNormal = normalize(normalMatrix * normal);
               vView = normalize(-mv.xyz);
@@ -748,13 +749,20 @@
           fragmentShader: `
             uniform float uAlpha; uniform float uTime;
             uniform vec3 uColorCore; uniform vec3 uColorMid; uniform vec3 uColorDark;
-            varying vec3 vNormal; varying vec3 vView; varying vec2 vUv;
+            varying vec3 vNormal; varying vec3 vView; varying vec2 vUv; varying vec3 vObjPos;
             void main() {
-              float fres = pow(max(0.0001, 1.0 - abs(dot(normalize(vNormal), normalize(vView)))), 1.85);
-              float facet = 0.4 + 0.6 * max(0.0, dot(normalize(vNormal), normalize(vec3(0.4, 0.85, 0.5))));
-              float pulse = 0.5 + 0.5 * sin(vUv.y * 14.0 - uTime * 7.0);
-              vec3 col = mix(uColorDark * 0.85, uColorMid * 1.45, facet);
-              col += uColorCore * (fres * 1.45 + smoothstep(0.65, 1.0, pulse) * 0.42);
+              vec3 N = normalize(vNormal);
+              vec3 V = normalize(vView);
+              vec3 L = normalize(vec3(0.4, 0.85, 0.5));
+              vec3 H = normalize(L + V);
+              float fres = pow(max(0.0001, 1.0 - abs(dot(N, V))), 1.9);
+              float facet = 0.36 + 0.64 * max(0.0, dot(N, L));
+              float spec = pow(max(0.0001, dot(N, H)), 24.0);
+              float fuller = 1.0 - smoothstep(0.0, 0.085, abs(vObjPos.x)) * 0.42;
+              float edge = smoothstep(0.06, 0.16, abs(vObjPos.x));
+              float pulse = 0.5 + 0.5 * sin(vUv.y * 14.0 - uTime * 7.5);
+              vec3 baseCol = mix(uColorDark * 0.72, uColorMid * 1.38, facet) * fuller;
+              vec3 col = baseCol + uColorCore * (fres * 1.35 + spec * 1.15 + edge * smoothstep(0.55, 1.0, pulse) * 0.55);
               gl_FragColor = vec4(col, uAlpha);
             }
           `,
@@ -850,7 +858,8 @@
                 float rays = abs(sin(a * 9.0 + n * 4.6 + uSeed));
                 float crack1 = smoothstep(0.085, 0.0, rays) * smoothstep(1.0, 0.12, r);
                 float crack2 = smoothstep(0.048, 0.0, abs(r - (0.45 + n * 0.22))) * smoothstep(0.95, 0.25, r);
-                pat = (crack1 + crack2 * 0.9) * 1.35 + exp(-r * 3.2) * 0.45;
+                float crackBranch = smoothstep(0.055, 0.0, abs(sin(a * 19.0 - n * 6.2 + r * 4.5 + uSeed))) * smoothstep(0.92, 0.18, r);
+                pat = (crack1 + crack2 * 0.9 + crackBranch * 0.68) * 1.35 + exp(-r * 3.6) * 0.62;
               } else if (uPattern < 8.5) {
                 // 8: Double Counter-Rotating Halos
                 pat = ring(r, 0.92, 0.025) + ring(r, 0.68, 0.022) + polyStar(p, 4.0, 0.56, uTime * 1.2) + polyStar(p, 4.0, 0.42, -uTime * 1.5);
@@ -1060,14 +1069,14 @@
     _initVortexBeamPool(n) {
       const THREE = this.THREE;
       this.beams = [];
-      const outerGeo = new THREE.CylinderGeometry(1.2, 0.5, 1.0, 20, 1, true);
+      const outerGeo = new THREE.CylinderGeometry(0.16, 0.72, 1.0, 20, 12, true);
       outerGeo.translate(0, 0.5, 0);
-      const innerGeo = new THREE.CylinderGeometry(0.24, 0.3, 1.0, 12, 1, true);
+      const innerGeo = new THREE.CylinderGeometry(0.05, 0.44, 1.0, 14, 12, true);
       innerGeo.translate(0, 0.5, 0);
       for (let i = 0; i < n; i++) {
         const group = new THREE.Group();
         const outerMat = new THREE.ShaderMaterial({
-          customProgramCacheKey: () => "vfx_beam",
+          customProgramCacheKey: () => "vfx_beam_v2",
           uniforms: {
             uTime: { value: 0 }, uAlpha: { value: 0 },
             uColorCore: { value: new THREE.Color(0xffffff) }, uColorMid: { value: new THREE.Color(0xff4400) },
@@ -1079,8 +1088,8 @@
             void main() {
               float fres = pow(max(0.0001, 1.0 - abs(dot(normalize(vNormal), normalize(vView)))), 1.35);
               float n = fbm(vec2(vUv.x * 7.0 + uTime * 1.8, vUv.y * 5.0 - uTime * 4.8));
-              float mask = smoothstep(0.32, 0.80, n + fres * 0.38);
-              float vFade = smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.2, vUv.y);
+              float mask = smoothstep(0.32, 0.80, n + fres * 0.36);
+              float vFade = smoothstep(0.0, 0.10, vUv.y) * pow(max(0.0001, smoothstep(0.95, 0.25, vUv.y)), 1.75);
               vec3 col = mix(uColorMid * 1.25, uColorCore * 1.75, smoothstep(0.5, 0.9, n));
               float a = mask * vFade * uAlpha;
               if (a < 0.02) discard;
@@ -1089,7 +1098,30 @@
           `,
           transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
         });
-        const innerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        const innerMat = new THREE.ShaderMaterial({
+          customProgramCacheKey: () => "vfx_beam_core_v2",
+          uniforms: {
+            uTime: { value: 0 }, uAlpha: { value: 0 },
+            uColorCore: { value: new THREE.Color(0xffffff) }, uColorMid: { value: new THREE.Color(0xff4400) },
+          },
+          vertexShader: `varying vec2 vUv; varying vec3 vNormal; varying vec3 vView; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vNormal = normalize(normalMatrix * normal); vView = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+          fragmentShader: GLSL_NOISE + `
+            uniform float uTime; uniform float uAlpha; uniform vec3 uColorCore; uniform vec3 uColorMid;
+            varying vec2 vUv; varying vec3 vNormal; varying vec3 vView;
+            void main() {
+              float coreGlow = pow(max(0.0001, abs(dot(normalize(vNormal), normalize(vView)))), 0.75);
+              float n = fbm(vec2(vUv.x * 5.0 - uTime * 1.4, vUv.y * 4.5 - uTime * 7.2));
+              float baseFlare = smoothstep(0.0, 0.08, vUv.y);
+              float tipDissolve = smoothstep(1.0, 0.14, vUv.y);
+              float streak = smoothstep(0.24, 0.82, n + coreGlow * 0.45);
+              vec3 col = mix(uColorMid * 1.35, uColorCore * 1.95, smoothstep(0.35, 0.88, coreGlow * 0.65 + n * 0.45));
+              float a = streak * baseFlare * tipDissolve * uAlpha;
+              if (a < 0.02) discard;
+              gl_FragColor = vec4(col, a);
+            }
+          `,
+          transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+        });
         group.add(new THREE.Mesh(outerGeo, outerMat));
         group.add(new THREE.Mesh(innerGeo, innerMat));
         group.frustumCulled = false; group.visible = false;
@@ -1279,9 +1311,52 @@
     _initDebrisPool(n) {
       const THREE = this.THREE;
       this.debris = [];
-      const geo = new THREE.DodecahedronGeometry(0.32, 0);
+      const geo = new THREE.DodecahedronGeometry(0.36, 0).toNonIndexed();
+      const pos = geo.attributes.position;
+      for (let k = 0; k < pos.count; k++) {
+        const vx = pos.getX(k), vy = pos.getY(k), vz = pos.getZ(k);
+        const h = Math.sin(vx * 13.7 + vy * 7.3 + vz * 19.1);
+        const sx = 1.08 + h * 0.22;
+        const sy = 0.82 - h * 0.16;
+        const sz = 1.04 + Math.cos(vx * 9.2 - vz * 11.4) * 0.20;
+        pos.setXYZ(k, vx * sx, vy * sy, vz * sz);
+      }
+      geo.computeVertexNormals();
       for (let i = 0; i < n; i++) {
-        const mat = new THREE.MeshBasicMaterial({ color: 0xffaa44 });
+        const mat = new THREE.ShaderMaterial({
+          customProgramCacheKey: () => "vfx_debris_v2",
+          uniforms: {
+            uAlpha: { value: 1 },
+            uColorMid: { value: new THREE.Color(0xff5511) },
+            uColorDark: { value: new THREE.Color(0x1e1310) },
+          },
+          vertexShader: `
+            varying vec3 vNormal; varying vec3 vView; varying vec3 vObjPos;
+            void main() {
+              vObjPos = position;
+              vec4 mv = modelViewMatrix * vec4(position, 1.0);
+              vNormal = normalize(normalMatrix * normal);
+              vView = normalize(-mv.xyz);
+              gl_Position = projectionMatrix * mv;
+            }
+          `,
+          fragmentShader: `
+            uniform float uAlpha; uniform vec3 uColorMid; uniform vec3 uColorDark;
+            varying vec3 vNormal; varying vec3 vView; varying vec3 vObjPos;
+            void main() {
+              vec3 N = normalize(vNormal);
+              vec3 V = normalize(vView);
+              float ndl = max(0.0, dot(N, normalize(vec3(0.45, 0.85, 0.35))));
+              float skyFill = max(0.0, N.y * 0.5 + 0.5) * 0.28;
+              float fres = pow(max(0.0001, 1.0 - abs(dot(N, V))), 2.2);
+              float edge = smoothstep(0.18, 0.42, length(vObjPos));
+              vec3 rock = mix(uColorDark * 0.55, uColorDark * 1.45 + vec3(0.08, 0.07, 0.08), ndl * 0.85 + skyFill);
+              vec3 col = rock + uColorMid * (fres * 0.95 + edge * 0.28);
+              gl_FragColor = vec4(col, uAlpha);
+            }
+          `,
+          transparent: true, depthWrite: true,
+        });
         const mesh = new THREE.Mesh(geo, mat);
         mesh.frustumCulled = false; mesh.visible = false;
         this.root.add(mesh);
@@ -1363,16 +1438,20 @@
         geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
         geo.setIndex(indices);
         const mat = new THREE.ShaderMaterial({
-          customProgramCacheKey: () => "vfx_ribbon",
-          uniforms: { uAlpha: { value: 1 }, uColorCore: { value: new THREE.Color(0xffffff) }, uColorMid: { value: new THREE.Color(0x4df3d8) } },
+          customProgramCacheKey: () => "vfx_ribbon_v2",
+          uniforms: { uAlpha: { value: 1 }, uTime: { value: 0 }, uPlume: { value: 0 }, uColorCore: { value: new THREE.Color(0xffffff) }, uColorMid: { value: new THREE.Color(0x4df3d8) } },
           vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-          fragmentShader: `
-            uniform float uAlpha; uniform vec3 uColorCore; uniform vec3 uColorMid; varying vec2 vUv;
+          fragmentShader: GLSL_NOISE + `
+            uniform float uAlpha; uniform float uTime; uniform float uPlume; uniform vec3 uColorCore; uniform vec3 uColorMid; varying vec2 vUv;
             void main() {
-              float tailFade = smoothstep(0.0, 0.85, vUv.x);
-              float core = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.65, vUv.y);
-              vec3 col = mix(uColorMid * 1.4, uColorCore * 2.0, pow(core, 1.6) * (0.4 + 0.6 * vUv.x));
-              float a = tailFade * core * uAlpha;
+              float trailFade = smoothstep(0.0, 0.85, vUv.x);
+              float plumeFade = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.72, vUv.x);
+              float lenFade = mix(trailFade, plumeFade, uPlume);
+              float n = fbm(vec2(vUv.x * 4.8 - uTime * 2.8, vUv.y * 3.2));
+              float edgeFlicker = mix(0.74, 1.22, n);
+              float core = smoothstep(0.0, 0.36, vUv.y) * smoothstep(1.0, 0.64, vUv.y);
+              vec3 col = mix(uColorMid * 1.45, uColorCore * 2.05, pow(max(0.0001, core), 1.55) * (0.35 + 0.65 * sin(vUv.x * 2.3)));
+              float a = lenFade * core * edgeFlicker * uAlpha;
               if (a < 0.02) discard;
               gl_FragColor = vec4(col, a);
             }
@@ -1673,7 +1752,9 @@
           b.group.scale.set(radius, 0.2, radius);
           b.outerMat.uniforms.uColorCore.value.setHex(cCore);
           b.outerMat.uniforms.uColorMid.value.setHex(cMid);
-          b.innerMat.color.setHex(cCore);
+          b.innerMat.uniforms.uColorCore.value.setHex(cCore);
+          b.innerMat.uniforms.uColorMid.value.setHex(cMid);
+          b.innerMat.uniforms.uAlpha.value = 0;
           b.height = height; b.radius = radius; b.life = life; b.maxLife = life;
           b.group.visible = true;
           return;
@@ -1757,8 +1838,11 @@
           const ang = Math.random() * Math.PI * 2;
           const spd = (5 + Math.random() * 8.5) * scale;
           d.mesh.position.set(x + Math.cos(ang) * 0.4, y + 0.35, z + Math.sin(ang) * 0.4);
-          d.mesh.scale.setScalar((0.36 + Math.random() * 0.55) * scale);
-          d.mat.color.setHex(n % 2 === 0 ? cMid : cDark);
+          const bs = (0.38 + Math.random() * 0.56) * scale;
+          d.mesh.scale.set(bs * (0.85 + Math.random() * 0.45), bs * (0.62 + Math.random() * 0.38), bs * (0.85 + Math.random() * 0.45));
+          d.mat.uniforms.uColorMid.value.setHex(cMid);
+          d.mat.uniforms.uColorDark.value.setHex(cDark);
+          d.mat.uniforms.uAlpha.value = 1;
           d.vx = Math.cos(ang) * spd; d.vy = (6.5 + Math.random() * 7.5) * scale; d.vz = Math.sin(ang) * spd;
           d.rx = (Math.random() - 0.5) * 14; d.rz = (Math.random() - 0.5) * 14;
           d.grav = -21 * scale;
@@ -1813,6 +1897,7 @@
           rb.rad = rad; rb.spd = spd; rb.hSpd = hSpd; rb.width = width; rb.swirl = swirl;
           rb.mat.uniforms.uColorCore.value.setHex(cCore);
           rb.mat.uniforms.uColorMid.value.setHex(cMid);
+          rb.mat.uniforms.uPlume.value = mode === "kitsune9" ? 1.0 : 0.0;
           rb.life = life; rb.maxLife = life;
           const sx = mode === "implode" ? x + Math.cos(rb.ang) * rad : x;
           const sz = mode === "implode" ? z + Math.sin(rb.ang) * rad : z;
@@ -1827,16 +1912,31 @@
 
     _rebuildRibbonMesh(rb) {
       const segs = rb.segs, verts = rb.verts;
+      const isKitsune = rb.mode === "kitsune9";
       for (let k = 0; k < segs; k++) {
-        const p = rb.pts[k], t = k / (segs - 1), w = rb.width * (0.14 + t * 0.86);
+        const p = rb.pts[k], t = k / (segs - 1);
+        const w = isKitsune
+          ? rb.width * (0.18 + Math.sin(Math.pow(t, 0.68) * Math.PI) * 1.25)
+          : rb.width * (0.14 + t * 0.86);
         const next = k < segs - 1 ? rb.pts[k + 1] : p;
         const prev = k > 0 ? rb.pts[k - 1] : p;
-        const dx = next.x - prev.x, dz = next.z - prev.z;
-        const len = Math.hypot(dx, dz) || 1;
-        const rx = (-dz / len) * w * 0.5, rz = (dx / len) * w * 0.5;
+        const dx = next.x - prev.x, dy = next.y - prev.y, dz = next.z - prev.z;
+        const lenXZ = Math.hypot(dx, dz) || 0.001;
+        let rx, ry, rz;
+        if (isKitsune) {
+          // Billboards tail cross-section cleanly across both horizontal and upward arcs
+          const len = Math.hypot(dx, dy, dz) || 1;
+          rx = (-dz / lenXZ) * w * 0.42;
+          ry = (lenXZ / len) * w * 0.46;
+          rz = (dx / lenXZ) * w * 0.42;
+        } else {
+          rx = (-dz / lenXZ) * w * 0.5;
+          ry = w * 0.22;
+          rz = (dx / lenXZ) * w * 0.5;
+        }
         const base = k * 6;
-        verts[base + 0] = p.x - rx; verts[base + 1] = p.y - w * 0.22; verts[base + 2] = p.z - rz;
-        verts[base + 3] = p.x + rx; verts[base + 4] = p.y + w * 0.22; verts[base + 5] = p.z + rz;
+        verts[base + 0] = p.x - rx; verts[base + 1] = p.y - ry; verts[base + 2] = p.z - rz;
+        verts[base + 3] = p.x + rx; verts[base + 4] = p.y + ry; verts[base + 5] = p.z + rz;
       }
       rb.posAttr.needsUpdate = true;
     }
@@ -2119,7 +2219,7 @@
           // Kitsune 9-Tail Spirit Flame Construct!
           for (let k = 0; k < 9; k++) {
             const a = yaw + ((k - 4) / 4.2) * 1.55;
-            this._spawnRibbon(px, py + 0.35, pz, "kitsune9", cCore, cMid, 6.8 * s, 11.0 * s, 5.2 * s, 0.72 * s, 3.6, 1.55, a);
+            this._spawnRibbon(px, py + 0.35, pz, "kitsune9", cCore, cMid, 6.8 * s, 11.0 * s, 5.2 * s, 0.85 * s, 3.6, 1.55, a);
           }
         } else if (variantIdx === 8) {
           this._spawnWave(px, py, pz, cCore, cMid, 9.5 * s, 3.2 * s, 1.1);
@@ -2219,11 +2319,23 @@
 
       // 7: DYNAMIC 3D MOTION RIBBONS (#A701-#A800)
       else if (familyIdx === 7) {
-        const cnt = Math.max(4, Math.round(8 * qMul));
         const modeMap = ["helix", "kitsune9", "implode", "firework", "helix", "figure8", "ground", "firework", "wind", "firework"];
         const rMode = modeMap[variantIdx] || "helix";
+        const cnt = rMode === "kitsune9" ? 9 : Math.max(4, Math.round(8 * qMul));
         for (let k = 0; k < cnt; k++) {
-          this._spawnRibbon(px, py, pz, rMode, cCore, cMid, (3.2 + (k % 3) * 1.1) * s, 10.5 * s, (4.8 + (k % 2) * 2.2) * s, 0.44 * s, rMode === "implode" ? 7.5 : 5.6, 1.15, yaw + (k / cnt) * Math.PI * 2);
+          const tailAng = rMode === "kitsune9"
+            ? yaw + ((k / Math.max(1, cnt - 1)) - 0.5) * 2.6
+            : yaw + (k / cnt) * Math.PI * 2;
+          this._spawnRibbon(
+            px, py, pz, rMode, cCore, cMid,
+            (3.2 + (k % 3) * 1.1) * s,
+            10.5 * s,
+            (4.8 + (k % 2) * 2.2) * s,
+            rMode === "kitsune9" ? 0.78 * s : 0.44 * s,
+            rMode === "implode" ? 7.5 : 5.6,
+            rMode === "kitsune9" ? 1.45 : 1.15,
+            tailAng
+          );
         }
       }
 
@@ -2482,7 +2594,8 @@
           b.group.scale.set(b.radius * (1 - t * 0.22), Math.min(1, t * 5) * b.height, b.radius * (1 - t * 0.22));
           b.outerMat.uniforms.uTime.value = elapsed;
           b.outerMat.uniforms.uAlpha.value = Math.sin(t * Math.PI);
-          b.innerMat.opacity = Math.sin(t * Math.PI) * 0.82;
+          b.innerMat.uniforms.uTime.value = elapsed;
+          b.innerMat.uniforms.uAlpha.value = Math.sin(t * Math.PI) * 0.92;
           activePrimitives++;
         }
       }
@@ -2558,10 +2671,12 @@
         d.life -= dt;
         if (d.life <= 0) d.mesh.visible = false;
         else {
+          const tLife = 1.0 - d.life / d.maxLife;
           d.vy += d.grav * dt;
           d.mesh.position.x += d.vx * dt; d.mesh.position.y += d.vy * dt; d.mesh.position.z += d.vz * dt;
           d.mesh.rotation.x += d.rx * dt; d.mesh.rotation.z += d.rz * dt;
           if (d.mesh.position.y < 0.14) { d.mesh.position.y = 0.14; d.vy = Math.abs(d.vy) * 0.4; d.vx *= 0.72; d.vz *= 0.72; }
+          d.mat.uniforms.uAlpha.value = tLife > 0.72 ? Math.max(0, (1.0 - tLife) / 0.28) : 1.0;
           activePrimitives++;
         }
       }
@@ -2587,32 +2702,45 @@
         if (rb.life <= 0) rb.mesh.visible = false;
         else {
           const t = 1.0 - rb.life / rb.maxLife;
-          for (let k = 0; k < rb.segs - 1; k++) rb.pts[k].copy(rb.pts[k + 1]);
-          const head = rb.pts[rb.segs - 1];
-          if (rb.mode === "implode") {
-            rb.ang += rb.swirl * dt;
-            const cr = rb.rad * (1.0 - t * 0.92);
-            head.set(rb.ox + Math.cos(rb.ang) * cr, rb.oy + (1.0 - t) * 2.0, rb.oz + Math.sin(rb.ang) * cr);
-          } else if (rb.mode === "kitsune9") {
-            const reach = Math.pow(t, 0.8) * rb.rad;
-            const wave = Math.sin(t * 7.5 + rb.phase * 1.4) * 1.15;
-            head.set(rb.ox - Math.sin(rb.ang + wave * 0.22) * reach, rb.oy + 0.5 + Math.pow(t, 0.7) * 5.2 + Math.sin(t * Math.PI) * 1.6, rb.oz - Math.cos(rb.ang + wave * 0.22) * reach);
-          } else if (rb.mode === "firework") {
-            head.set(rb.ox + Math.cos(rb.ang) * rb.spd * t * 1.15, rb.oy + 0.5 + rb.hSpd * t * 1.6 - 7.5 * t * t, rb.oz + Math.sin(rb.ang) * rb.spd * t * 1.15);
-          } else if (rb.mode === "figure8") {
-            rb.ang += rb.swirl * dt;
-            head.set(rb.ox + Math.sin(rb.ang) * rb.rad, rb.oy + 2.0 + Math.cos(rb.ang * 2) * 1.2, rb.oz + Math.sin(rb.ang * 2) * rb.rad * 0.55);
-          } else if (rb.mode === "ground") {
-            rb.ang += rb.swirl * 0.45 * dt;
-            const cr = 0.6 + t * rb.rad * 1.8;
-            head.set(rb.ox + Math.cos(rb.ang) * cr, rb.oy + 0.32 + Math.abs(Math.sin(t * 10)) * 0.4, rb.oz + Math.sin(rb.ang) * cr);
-          } else if (rb.mode === "wind") {
-            rb.ang += rb.swirl * 0.6 * dt;
-            head.set(rb.ox + Math.cos(rb.ang) * rb.rad * 1.4, rb.oy + 1.2 + Math.sin(t * 6 + rb.phase) * 1.2, rb.oz + Math.sin(rb.ang) * rb.rad * 1.4);
+          rb.mat.uniforms.uTime.value = elapsed;
+          if (rb.mode === "kitsune9") {
+            const grow = Math.min(1.0, t * 2.8);
+            const fanSpread = (rb.ang - Math.floor(rb.ang / (Math.PI * 2)) * Math.PI * 2);
+            for (let k = 0; k < rb.segs; k++) {
+              const s = (k / (rb.segs - 1)) * grow;
+              const sway = Math.sin(s * 5.2 - elapsed * 5.5 + rb.phase * 1.9) * (0.45 + s * 1.15);
+              const arc = s * rb.rad * 1.15;
+              const lift = Math.pow(s, 0.72) * 5.4 + Math.sin(s * Math.PI) * 1.9;
+              rb.pts[k].set(
+                rb.ox + Math.sin(fanSpread) * arc + Math.cos(fanSpread) * sway,
+                rb.oy + 0.35 + lift,
+                rb.oz - Math.abs(Math.cos(fanSpread)) * arc * 0.72 + Math.sin(elapsed * 3.0 + rb.phase) * s * 0.65
+              );
+            }
           } else {
-            rb.ang += rb.swirl * dt;
-            const cr = rb.rad * (0.45 + Math.sin(t * Math.PI) * 0.7);
-            head.set(rb.ox + Math.cos(rb.ang) * cr, rb.oy + 0.2 + rb.hSpd * t, rb.oz + Math.sin(rb.ang) * cr);
+            for (let k = 0; k < rb.segs - 1; k++) rb.pts[k].copy(rb.pts[k + 1]);
+            const head = rb.pts[rb.segs - 1];
+            if (rb.mode === "implode") {
+              rb.ang += rb.swirl * dt;
+              const cr = rb.rad * (1.0 - t * 0.92);
+              head.set(rb.ox + Math.cos(rb.ang) * cr, rb.oy + (1.0 - t) * 2.0, rb.oz + Math.sin(rb.ang) * cr);
+            } else if (rb.mode === "firework") {
+              head.set(rb.ox + Math.cos(rb.ang) * rb.spd * t * 1.15, rb.oy + 0.5 + rb.hSpd * t * 1.6 - 7.5 * t * t, rb.oz + Math.sin(rb.ang) * rb.spd * t * 1.15);
+            } else if (rb.mode === "figure8") {
+              rb.ang += rb.swirl * dt;
+              head.set(rb.ox + Math.sin(rb.ang) * rb.rad, rb.oy + 2.0 + Math.cos(rb.ang * 2) * 1.2, rb.oz + Math.sin(rb.ang * 2) * rb.rad * 0.55);
+            } else if (rb.mode === "ground") {
+              rb.ang += rb.swirl * 0.45 * dt;
+              const cr = 0.6 + t * rb.rad * 1.8;
+              head.set(rb.ox + Math.cos(rb.ang) * cr, rb.oy + 0.32 + Math.abs(Math.sin(t * 10)) * 0.4, rb.oz + Math.sin(rb.ang) * cr);
+            } else if (rb.mode === "wind") {
+              rb.ang += rb.swirl * 0.6 * dt;
+              head.set(rb.ox + Math.cos(rb.ang) * rb.rad * 1.4, rb.oy + 1.2 + Math.sin(t * 6 + rb.phase) * 1.2, rb.oz + Math.sin(rb.ang) * rb.rad * 1.4);
+            } else {
+              rb.ang += rb.swirl * dt;
+              const cr = rb.rad * (0.45 + Math.sin(t * Math.PI) * 0.7);
+              head.set(rb.ox + Math.cos(rb.ang) * cr, rb.oy + 0.2 + rb.hSpd * t, rb.oz + Math.sin(rb.ang) * cr);
+            }
           }
           this._rebuildRibbonMesh(rb);
           rb.mat.uniforms.uAlpha.value = t < 0.12 ? t / 0.12 : t > 0.72 ? Math.max(0, (1.0 - t) / 0.28) : 1.0;
