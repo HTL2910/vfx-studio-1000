@@ -1,8 +1,8 @@
-# ✨ VFX Studio 10000 — 10,000 Atoms → 3,000 Master 3D WebGL HDR VFX
+# ✨ VFX Studio 10000 — All-in-One 3D WebGL HDR VFX & Procedural GLSL Graphics Source
 
-Hệ thống VFX 3D thuần procedural GLSL + geometry ghép tầng trên nền **Three.js** và **Dual-Octave HDR Bloom**, gồm **10,000 Atom nguyên tử độc lập** (`#A00001`–`#A10000`) phối hợp thành **3,000 Chiêu Thức Master đa nhịp** (`#0001`–`#3000`: `#0001`–`#0100` flagship + `#0101`–`#3000` curated, `300` chiêu thức mỗi hệ trên `10` hệ).
+Kho nguồn đồ họa **3D WebGL HDR VFX & Procedural GLSL toàn năng** không phụ thuộc thư viện ngoài: hợp nhất **10,000 Atom nguyên tử** (`#A00001`–`#A10000`) → **3,000 Chiêu Thức Master đa nhịp** (`#0001`–`#3000`), **Nhân vật 3D Blender tương tác 9 phản xạ** (`vfx_hero.glb`), và **40 Nghiên cứu GLSL Raymarching & Vật liệu thủ tục** (`#G01`–`#G40`) kèm bộ thư viện toán học GLSL tái sử dụng (`shaders/common/`).
 
-A standalone zero-dependency 3D WebGL HDR VFX library and virtualized studio (repo `vfx-studio-1000`) featuring **10,000 modular atomic sub-effects** composed into **3,000 choreographed multi-beat Master VFX**.
+An omnipotent, zero-dependency 3D WebGL HDR VFX & procedural graphics source combining **10,000 modular atomic VFX**, **3,000 choreographed Master VFX**, a **Blender-rigged interactive hero character**, and **40 standalone procedural GLSL graphics studies** runnable live at 60 FPS inside the Studio UI.
 
 ![VFX Studio 10000 Overview — #0100 Đại Lễ Hội Làng Cáo](./docs/previews/00_studio_overview.jpg)
 
@@ -50,6 +50,49 @@ Nhân vật `assets/models/vfx_hero.glb` (17 xương, dựng & rig bằng **Blen
 | :---: | :---: |
 | ![Character VoidLift](./docs/previews/13_char_void_lift.jpg) | ![Character Meteor Knockback & BurnPanic](./docs/previews/14_char_meteor_burn.jpg) |
 | *Lơ lửng không trọng lực giữa tâm hố đen (`VoidLift`)* | *Giật lùi Knockback 55ms hit-stop rồi nhảy múa dập lửa (`BurnPanic`)* |
+
+---
+
+## 🎨 40 Nghiên Cứu GLSL Đồ Họa & Raymarching (`#G01`–`#G40`) / Procedural GLSL Studies
+
+Mở tab **`🎨 40 GLSL`** ngay trong Studio để chỉnh trực tiếp `Speed`, `Scale`, `Morph`, `Glow`, tương tác chuột `uMouse` và xem/copy mã nguồn GLSL ES 1.00 thuần. Mỗi nghiên cứu cũng được xuất thành file `.glsl` độc lập trong [`shaders/studies/`](./shaders/studies/).
+
+| [`#G01` Fuel-Air Fireball Raymarch](./shaders/studies/vfx_realistic/01_fuel_air_fireball.glsl) | [`#G07` Liquid Mercury Singularity](./shaders/studies/vfx_stylized/07_liquid_mercury_singularity.glsl) |
+| :---: | :---: |
+| ![#G01 Fuel-Air Fireball](./docs/previews/glsl_01_fireball.jpg) | ![#G07 Liquid Mercury Singularity](./docs/previews/glsl_02_mercury_singularity.jpg) |
+| *Raymarch thể tích mây nổ & bức xạ vật đen Kelvin* | *Metaball thủy ngân SDF & phản xạ giao thoa màng mỏng* |
+
+| [`#G13` Pahoehoe Folding Lava](./shaders/studies/thermal/13_pahoehoe_lava_crust.glsl) | [`#G18` Raymarched Aurora Curtain](./shaders/studies/volumes/18_auroral_curtain.glsl) |
+| :---: | :---: |
+| ![#G13 Pahoehoe Lava](./docs/previews/glsl_03_pahoehoe_lava.jpg) | ![#G18 Aurora Curtain](./docs/previews/glsl_04_aurora_curtain.jpg) |
+| *Vỏ bazan gợn sóng nổi khối 3D & mạch dung nham nóng chảy* | *Cực quang đa tầng uốn lượn trên nền bầu trời sao* |
+
+| [`#G23` Ferrofluid Magnetic Spikes](./shaders/studies/materials/23_ferrofluid_spikes.glsl) | [`#G31` Amethyst Crystal Geode](./shaders/studies/ice_minerals/31_amethyst_geode.glsl) |
+| :---: | :---: |
+| ![#G23 Ferrofluid Spikes](./docs/previews/glsl_05_ferrofluid.jpg) | ![#G31 Amethyst Geode](./docs/previews/glsl_06_amethyst_geode.jpg) |
+| *Chất lỏng từ tính 24 gai Rosensweig SDF & ánh kim mỏng* | *Tinh thể thạch anh tím cắt cạnh raymarched 3D* |
+
+| [`#G34` Photoelastic Stress Fringes](./shaders/studies/optics_tech/34_photoelastic_stress_fringes.glsl) | [`#G37` Gyroid Minimal Lattice SDF](./shaders/studies/sculpt_sdf/37_gyroid_infill_lattice.glsl) |
+| :---: | :---: |
+| ![#G34 Stress Fringes](./docs/previews/glsl_07_stress_fringes.jpg) | ![#G37 Gyroid Lattice](./docs/previews/glsl_08_gyroid_infill.jpg) |
+| *Vân ứng suất quang đàn hồi giữa hai kính phân cực chéo* | *Cấu trúc tối tiểu Gyroid SDF cắt khối cầu 3D* |
+
+### Danh mục 40 Studies theo 8 Nhóm + Thư viện GLSL dùng chung (`shaders/common/`)
+- **Thư viện Toán & Vật lý dùng chung ([`shaders/common/`](./shaders/common/)):**
+  - [`noise.glsl`](./shaders/common/noise.glsl) — `hash12`/`hash22`/`hash13`, `vnoise2`/`vnoise3`, `fbm2`/`fbm3`, `fbmWarp`, `voronoi2` (khoảng cách cạnh + cell ID), `curlFlow`
+  - [`sdf.glsl`](./shaders/common/sdf.glsl) — `sdSphere`, `sdBox`, `sdTorus`, `sdCapsule`, `sdOctahedron`, `sdGyroid`, `opSmoothUnion`, `opSmoothSubtraction`, `opTwist`, `rot2`
+  - [`blackbody.glsl`](./shaders/common/blackbody.glsl) — hàm bức xạ Planck `blackbody(kelvin)` (`1000K`–`14000K`) + `tonemapACES`
+  - [`optics.glsl`](./shaders/common/optics.glsl) — giao thoa màng mỏng `thinFilmIridescence`, phổ quang `spectralRGB`, `fresnelSchlick`
+  - [`wind.glsl`](./shaders/common/wind.glsl) — đáp ứng lò xo điều hòa tắt dần `windResponse`
+- **8 Nhóm Studies (`40` file `.glsl`):**
+  1. **`vfx_realistic` (`#G01–#G06`):** `01_fuel_air_fireball`, `02_jet_mach_diamonds`, `03_volumetric_smoke_plume`, `04_thermite_spark_shower`, `05_shockwave_condensation`, `06_underwater_depth_charge`
+  2. **`vfx_stylized` (`#G07–#G12`):** `07_liquid_mercury_singularity`, `08_arcane_portal_rift`, `09_phoenix_wing_flare`, `10_emp_electromagnetic_grid`, `11_breathing_nebula_sphere`, `12_flame_wave_corridor`
+  3. **`thermal` (`#G13–#G17`):** `13_pahoehoe_lava_crust`, `14_lichtenberg_breakdown`, `15_jacobs_ladder_plasma`, `16_blackbody_ember_cracks`, `17_thermal_schlieren_mirage`
+  4. **`volumes` (`#G18–#G22`):** `18_auroral_curtain`, `19_backlit_cumulus`, `20_vortex_smoke_ring`, `21_underwater_caustics`, `22_laser_sheet_billows`
+  5. **`materials` (`#G23–#G28`):** `23_ferrofluid_spikes`, `24_soap_thin_film`, `25_damascus_steel`, `26_anodized_titanium`, `27_kintsugi_gold_ceramic`, `28_fire_opal_dispersion`
+  6. **`ice_minerals` (`#G29–#G32`):** `29_frost_dendrite`, `30_glacial_subsurface`, `31_amethyst_geode`, `32_birefringent_calcite`
+  7. **`optics_tech` (`#G33–#G36`):** `33_diffraction_grating`, `34_photoelastic_stress_fringes`, `35_oled_pentile_matrix`, `36_silicon_wafer_diffraction`
+  8. **`sculpt_sdf` (`#G37–#G40`):** `37_gyroid_infill_lattice`, `38_morphing_torus_knot`, `39_coral_branching_sdf`, `40_miura_ori_origami`
 
 ---
 
@@ -128,7 +171,7 @@ engine.update(dt, elapsed, camera);
 
 ### Studio Automation API (`window.__VFX100_LAB`)
 
-- **Properties:** `engine`, `composer`, `catalog` (3,000 Master VFX), `atoms` (10,000 Atoms), `atoms1000` (1,000 Core Atoms), `families` (10), `categories` (10), `palettes` (20), `modifiers` (5).
+- **Properties:** `engine`, `composer`, `character`, `catalog` (3,000 Master VFX), `atoms` (10,000 Atoms), `atoms1000` (1,000 Core Atoms), `families` (10), `categories` (10), `palettes` (20), `modifiers` (5).
 - **Methods:**
   - `triggerHero(idOrKey, clearFirst = true, collapse = true)` — play Master VFX by numeric ID, `"#3000"`, or key
   - `triggerAtom(idOrKey, clearFirst = true)` — play Atom by numeric ID, `"#A00001"`, or 3-/4-part key
@@ -136,6 +179,7 @@ engine.update(dt, elapsed, camera);
   - `openAtomBank(famId = "all")` — switch drawer to `10,000 Atoms` mode filtered to `famId`
   - `setFilter(optsOrMode, catOrFam, pal, mod, search)` — programmatic mode/category/family/palette/modifier/search filter (`{ mode, total, rendered }`)
   - `getFilteredCount()`, `getRenderedRowCount()`, `setScrollTop(y)` — virtualizer inspection & scroll control
+  - `studies.open(idOrKey, collapse)`, `studies.setParam(name, val)`, `studies.getSource(idOrKey)`, `studies.close()` — live GLSL Study Lab control (`#G01`–`#G40`)
 
 ---
 
@@ -143,18 +187,27 @@ engine.update(dt, elapsed, camera);
 
 ```text
 vfx-studio-1000/
-├── index.html               # Virtualized 10,000-Atom / 3,000-Master VFX Studio UI
-├── server.js                # Zero-dependency gzip static HTTP server
+├── index.html                           # Virtualized 10K Atoms / 3K Master / 40 GLSL Lab Studio UI
+├── server.js                            # Zero-dependency gzip static HTTP server
 ├── package.json
 ├── README.md
-├── docs/previews/           # Rendered HDR showcase captures (00..14)
+├── docs/previews/                       # Rendered HDR showcase captures (00..14 & glsl_01..08)
+├── shaders/
+│   ├── common/                          # Reusable GLSL ES 1.00 math (noise, sdf, blackbody, optics, wind)
+│   └── studies/                         # 40 standalone procedural GLSL graphics studies across 8 categories
 ├── tools/
-│   └── build_vfx_character_blender.py  # Blender 4.5.0 rig & 9 reaction clips exporter
+│   ├── build_vfx_character_blender.py   # Blender 4.5.0 rig & 9 reaction clips exporter
+│   └── build_glsl_studies.mjs           # Generates standalone .glsl files & js/glsl_studies_catalog.js
 ├── js/
-│   ├── bloom.js             # Dual-octave HDRBloomComposer
-│   ├── vfx1000_atoms.js     # 10,000 Modular Atom Definitions (10×10×20×5)
-│   ├── vfx100.js            # Pooled WebGL VFX Engine + 3,000 Master Recipes
-│   ├── vfx_character.js     # Interactive Hero Reaction Controller & Status Shaders
-│   └── lib/                 # Three.js, GLTFLoader, MeshoptDecoder
-└── assets/models/           # vfx_hero.glb (17-bone interactive hero) & village props
+│   ├── bloom.js                         # Dual-octave HDRBloomComposer
+│   ├── vfx1000_atoms.js                 # 10,000 Modular Atom Definitions (10×10×20×5)
+│   ├── vfx100.js                        # Pooled WebGL VFX Engine + 3,000 Master Recipes
+│   ├── vfx_character.js                 # Interactive Hero Reaction Controller & Status Shaders
+│   ├── glsl_studies_catalog.js          # Bundled 40-study GLSL ES 1.00 registry
+│   ├── glsl_studies_runner.js           # Fullscreen live ShaderMaterial runner inside shared WebGL
+│   └── lib/                             # Three.js, GLTFLoader, MeshoptDecoder
+└── assets/models/                       # vfx_hero.glb (17-bone interactive hero) & village props
 ```
+
+## Credits & Inspiration
+- Procedural study taxonomy, damped harmonic wind formula concept (`windResponse`), and optical/thermal study inspirations adapted from [gokayfem/glsl-studies](https://github.com/gokayfem/glsl-studies) (MIT License), re-authored cleanly in WebGL1/WebGL2-universal GLSL ES 1.00 for Three.js.
