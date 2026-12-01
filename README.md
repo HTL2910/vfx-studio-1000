@@ -1,8 +1,8 @@
 # ✨ VFX Studio 10000 — All-in-One 3D WebGL HDR VFX & Procedural GLSL Graphics Source
 
-Kho nguồn đồ họa **3D WebGL HDR VFX & Procedural GLSL toàn năng** không phụ thuộc thư viện ngoài: hợp nhất **10,000 Atom nguyên tử** (`#A00001`–`#A10000`) → **3,000 Chiêu Thức Master đa nhịp** (`#0001`–`#3000`), **Nhân vật 3D Blender tương tác 9 phản xạ** (`vfx_hero.glb`), và **40 Nghiên cứu GLSL Raymarching & Vật liệu thủ tục** (`#G01`–`#G40`) kèm bộ thư viện toán học GLSL tái sử dụng (`shaders/common/`).
+Kho nguồn đồ họa **3D WebGL HDR VFX & Procedural GLSL toàn năng** không phụ thuộc thư viện ngoài: hợp nhất **10,000 Atom nguyên tử** (`#A00001`–`#A10000`) → **3,000 Chiêu Thức Master đa nhịp** (`#0001`–`#3000`), **Bộ 1,000 Kỹ Năng Nhân Vật RPG** (`#S0001`–`#S1000`, 10 Hero Class × Q/W/E/R/F), **Nhân vật 3D Blender 18 xương kèm Runic Greatsword & 19 animation** (`vfx_hero.glb`), và **40 Nghiên cứu GLSL Raymarching & Vật liệu thủ tục** (`#G01`–`#G40`) kèm bộ thư viện toán học GLSL tái sử dụng (`shaders/common/`).
 
-An omnipotent, zero-dependency 3D WebGL HDR VFX & procedural graphics source combining **10,000 modular atomic VFX**, **3,000 choreographed Master VFX**, a **Blender-rigged interactive hero character**, and **40 standalone procedural GLSL graphics studies** runnable live at 60 FPS inside the Studio UI.
+An omnipotent, zero-dependency 3D WebGL HDR VFX & procedural graphics source combining **10,000 modular atomic VFX**, **3,000 choreographed Master VFX**, **1,000 RPG Character Skills** (`10` Hero Classes × `[Q/W/E/R/F]`), an **18-bone Blender-rigged hero wielding a Runic Energy Greatsword** (`19` reaction & skill-cast clips), and **40 standalone procedural GLSL graphics studies** runnable live at 60 FPS inside the Studio UI.
 
 ![VFX Studio 10000 Overview — #0100 Đại Lễ Hội Làng Cáo](./docs/previews/00_studio_overview.jpg)
 
@@ -37,9 +37,34 @@ An omnipotent, zero-dependency 3D WebGL HDR VFX & procedural graphics source com
 
 ---
 
-## 🧍 Tương tác Nhân vật Blender 3D / Interactive Blender Hero Reactions
+## 🧍 Tương tác Nhân vật Blender 3D / Interactive Blender Hero Rig (`18 Bones • 19 Clips`)
 
-Nhân vật `assets/models/vfx_hero.glb` (17 xương, dựng & rig bằng **Blender 4.5.0**) đứng tại tâm hiệu ứng với **9 trạng thái phản xạ** điều phối qua `js/vfx_character.js`: `Idle`, `Electrocuted`, `BurnPanic`, `Frozen`, `Knockback`, `VoidLift`, `HitStagger`, `WindBlown`, `Blessed`.
+Nhân vật `assets/models/vfx_hero.glb` (18 xương kèm xương vũ khí `Weapon_R` & kiếm **Runic Energy Greatsword**, dựng & rig bằng **Blender 4.5.0**) điều phối qua `js/vfx_character.js` hỗ trợ cả vai trò **Caster Hero** lẫn **Target Dummy** với **19 animation clips**:
+- **9 Elemental Reactions:** `Idle`, `Electrocuted`, `BurnPanic`, `Frozen`, `Knockback`, `VoidLift`, `HitStagger`, `WindBlown`, `Blessed`
+- **10 Skill Casts:** `CastSlash`, `CastSpin`, `CastThrust`, `CastSlam`, `CastBeam`, `CastSummon`, `CastNova`, `CastBarrier`, `CastDash`, `CastUltimate`
+
+---
+
+## ⚔️ 1,000 Bộ Kỹ Năng Nhân Vật (`#S0001`–`#S1000`) / 1,000 RPG Character Skills
+
+Mở tab **`⚔️ 1,000 Skills`** để điều khiển trực tiếp bộ chiêu thức RPG qua **Hotbar `[Q / W / E / R / F]`** (`Space` tung chiêu ngẫu nhiên, **Auto Combo**, thanh hồi chiêu trực tiếp, **Caster Hero** vs **Target Dummy**):
+- **10 Hero Classes × 5 Slots × 20 Biến thể (`1,000` Skills):** `pyromancer` (Hỏa Đế), `cryomancer` (Băng Kiếm), `stormblade` (Lôi Đao), `arcanist` (Ma Đạo), `voidwalker` (Hư Không), `paladin` (Thánh Quang), `druid` (Thiên Nhiên), `tidecaller` (Hải Thần), `blademaster` (Kiếm Tôn), `kitsune` (Làng Cáo).
+- **Đồng bộ Đa Tầng:** Động tác kiếm + dịch chuyển hình học (`lunge`, `dash_through`, `leap_slam`, `ascend`, `backstep`) → VFX Tụ Ấn → Xung Kích / Master VFX → Kết Màn → Phản xạ Target Dummy (`VFXSkillRunner`).
+
+| 🔥 Hỏa Đế Ultimate (`#S0081 • CastUltimate`) | ❄️ Băng Kiếm Slam (`#S0161 • CastSlam`) |
+| :---: | :---: |
+| ![#S0081 Pyromancer Ultimate](./docs/previews/skill_01_pyro_ult.jpg) | ![#S0161 Cryomancer Slam](./docs/previews/skill_02_cryo_slam.jpg) |
+| *Bay lơ lửng tụ ấn `CastUltimate`, trảm xoắn & lửa địa ngục* | *Nhảy giáng kiếm `CastSlam` nổ tinh thể băng & `Knockback`* |
+
+| ⚡ Lôi Đao Dash (`#S0222 • CastDash`) | 🌑 Hư Không Beam (`#S0461 • CastBeam`) |
+| :---: | :---: |
+| ![#S0222 Stormblade Dash](./docs/previews/skill_03_storm_dash.jpg) | ![#S0461 Voidwalker Beam](./docs/previews/skill_04_void_beam.jpg) |
+| *Thuấn bộ `CastDash`, sét mạng nhện & bão sao chổi lướt chém* | *Gồng trụ năng lượng `CastBeam` xé vòng hố đen & sóng trảm* |
+
+| ☀️ Thánh Quang Summon (`#S0542 • CastSummon`) | ⚔️ Kiếm Tôn Whirlwind (`#S0822 • CastSpin` + Studio UI) |
+| :---: | :---: |
+| ![#S0542 Paladin Summon](./docs/previews/skill_05_paladin_summon.jpg) | ![#S0822 Blademaster Spin](./docs/previews/skill_06_blademaster_spin.jpg) |
+| *Triệu hồi kiếm thánh `CastSummon`, vòm khiên quang minh & vòng lụa* | *Toàn phong `CastSpin` 360° kèm giao diện 4 tab & Hotbar Q-W-E-R-F* |
 
 | ⚡ Bị Giật Điện (`#0021 Thiên Lôi Giáng Thế`) | ❄️ Đóng Băng (`#0013 Trụ Băng Vĩnh Cửu`) |
 | :---: | :---: |
@@ -180,6 +205,7 @@ engine.update(dt, elapsed, camera);
   - `setFilter(optsOrMode, catOrFam, pal, mod, search)` — programmatic mode/category/family/palette/modifier/search filter (`{ mode, total, rendered }`)
   - `getFilteredCount()`, `getRenderedRowCount()`, `setScrollTop(y)` — virtualizer inspection & scroll control
   - `studies.open(idOrKey, collapse)`, `studies.setParam(name, val)`, `studies.getSource(idOrKey)`, `studies.close()` — live GLSL Study Lab control (`#G01`–`#G40`)
+  - `skills.open(classId)`, `skills.setClass(classId, loadoutIdx)`, `skills.cast(idOrKeyOrSlot, opts)`, `skills.castSlot(slot, opts)`, `skills.setAutoCombo(flag)`, `skills.setFilter(opts)`, `skills.getState()` — RPG 1,000-Skill System control (`#S0001`–`#S1000`, `Q/W/E/R/F` hotbar, Caster Hero & Target Dummy)
 
 ---
 
@@ -187,26 +213,28 @@ engine.update(dt, elapsed, camera);
 
 ```text
 vfx-studio-1000/
-├── index.html                           # Virtualized 10K Atoms / 3K Master / 40 GLSL Lab Studio UI
+├── index.html                           # Virtualized 3K Master / 10K Atoms / 1K Skills / 40 GLSL UI
 ├── server.js                            # Zero-dependency gzip static HTTP server
 ├── package.json
 ├── README.md
-├── docs/previews/                       # Rendered HDR showcase captures (00..14 & glsl_01..08)
+├── docs/previews/                       # Rendered HDR showcase captures (00..14, glsl_01..08, skill_01..06)
 ├── shaders/
 │   ├── common/                          # Reusable GLSL ES 1.00 math (noise, sdf, blackbody, optics, wind)
 │   └── studies/                         # 40 standalone procedural GLSL graphics studies across 8 categories
 ├── tools/
-│   ├── build_vfx_character_blender.py   # Blender 4.5.0 rig & 9 reaction clips exporter
+│   ├── build_vfx_character_blender.py   # Blender 4.5.0 18-bone rig + sword & 19 clips exporter
 │   └── build_glsl_studies.mjs           # Generates standalone .glsl files & js/glsl_studies_catalog.js
 ├── js/
 │   ├── bloom.js                         # Dual-octave HDRBloomComposer
 │   ├── vfx1000_atoms.js                 # 10,000 Modular Atom Definitions (10×10×20×5)
 │   ├── vfx100.js                        # Pooled WebGL VFX Engine + 3,000 Master Recipes
-│   ├── vfx_character.js                 # Interactive Hero Reaction Controller & Status Shaders
+│   ├── vfx_character.js                 # Dual-Role Caster/Dummy Hero Controller & Status Shaders
+│   ├── vfx_skills_1000.js               # 1,000 Unique RPG Character Skills (#S0001–#S1000) & Loadouts
+│   ├── vfx_skill_runner.js              # Timed Cast + Charge/Impact/Finisher VFX + Cooldown Runner
 │   ├── glsl_studies_catalog.js          # Bundled 40-study GLSL ES 1.00 registry
 │   ├── glsl_studies_runner.js           # Fullscreen live ShaderMaterial runner inside shared WebGL
 │   └── lib/                             # Three.js, GLTFLoader, MeshoptDecoder
-└── assets/models/                       # vfx_hero.glb (17-bone interactive hero) & village props
+└── assets/models/                       # vfx_hero.glb (18-bone sword hero) & village props
 ```
 
 ## Credits & Inspiration

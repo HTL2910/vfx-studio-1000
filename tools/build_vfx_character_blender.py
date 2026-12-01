@@ -1,7 +1,8 @@
 """
-Build & animate stylized VFX Target Hero (`vfx_hero.glb`) in Blender 4.5.0 headless.
-Exports 15-bone rigged mesh with 9 elemental reaction animation clips:
-  Idle, Electrocuted, BurnPanic, Frozen, Knockback, VoidLift, HitStagger, WindBlown, Blessed
+Build & animate stylized VFX Hero (`vfx_hero.glb`) in Blender 4.5.0 headless.
+Exports 18-bone rigged mesh (including Weapon_R greatsword) with 19 animation clips:
+  9 Reactions: Idle, Electrocuted, BurnPanic, Frozen, Knockback, VoidLift, HitStagger, WindBlown, Blessed
+  10 Skill Casts: CastSlash, CastSpin, CastThrust, CastSlam, CastBeam, CastSummon, CastNova, CastBarrier, CastDash, CastUltimate
 """
 import math
 import os
@@ -89,6 +90,7 @@ def build_armature():
         ("Shoulder_R", "Chest",      (-0.14, 0.0,  1.38), (-0.26, 0.0,  1.38), (0, -1, 0)),
         ("UpperArm_R", "Shoulder_R", (-0.26, 0.0,  1.38), (-0.28, 0.0,  1.12), (0, -1, 0)),
         ("ForeArm_R",  "UpperArm_R", (-0.28, 0.0,  1.12), (-0.29,-0.04, 0.85), (0, -1, 0)),
+        ("Weapon_R",   "ForeArm_R",  (-0.29,-0.04, 0.85), (-0.29,-0.82, 0.85), (0,  0, 1)),
         ("Thigh_L",    "Hips",       (0.11,  0.0,  0.90), (0.12,  0.0,  0.48), (0, -1, 0)),
         ("Shin_L",     "Thigh_L",    (0.12,  0.0,  0.48), (0.12,  0.0,  0.04), (0, -1, 0)),
         ("Thigh_R",    "Hips",       (-0.11, 0.0,  0.90), (-0.12, 0.0,  0.48), (0, -1, 0)),
@@ -172,6 +174,15 @@ def build_hero_mesh(arm_obj):
     # Flowing 2-Segment Cape
     add_part_box(parts, "CapeUpper", "Cape_1", 4, (0.42, 0.03, 0.50), (0, 0.17, 1.14), rot=(0.14, 0, 0), bevel_w=0.006, taper_top=0.72)
     add_part_box(parts, "CapeLower", "Cape_2", 4, (0.52, 0.03, 0.54), (0, 0.25, 0.64), rot=(0.16, 0, 0), bevel_w=0.006, taper_top=0.82)
+
+    # Runic Energy Greatsword (100% weighted to Weapon_R)
+    add_part_cyl(parts, "SwordPommel", "Weapon_R", 3, 0.028, 0.020, 0.055, (-0.29, 0.115, 0.85), rot=(math.pi * 0.5, 0, 0), segs=8)
+    add_part_cyl(parts, "SwordGrip", "Weapon_R", 0, 0.019, 0.019, 0.22, (-0.29, -0.005, 0.85), rot=(math.pi * 0.5, 0, 0), segs=8)
+    add_part_box(parts, "SwordGuard", "Weapon_R", 1, (0.27, 0.048, 0.042), (-0.29, -0.12, 0.85), bevel_w=0.006)
+    add_part_box(parts, "SwordGuardCore", "Weapon_R", 3, (0.072, 0.056, 0.056), (-0.29, -0.12, 0.85), bevel_w=0.008)
+    add_part_box(parts, "SwordBladeMain", "Weapon_R", 1, (0.098, 0.024, 0.80), (-0.29, -0.52, 0.85), rot=(math.pi * 0.5, 0, 0), bevel_w=0.005, taper_top=0.38)
+    add_part_box(parts, "SwordBladeTip", "Weapon_R", 1, (0.044, 0.018, 0.19), (-0.29, -0.99, 0.85), rot=(math.pi * 0.5, 0, 0), bevel_w=0.003, taper_top=0.05)
+    add_part_box(parts, "SwordRuneCore", "Weapon_R", 2, (0.032, 0.032, 0.72), (-0.29, -0.50, 0.85), rot=(math.pi * 0.5, 0, 0), bevel_w=0.004, taper_top=0.45)
 
     # Combine into single skinned Mesh Object with per-bone vertex groups
     combined_bm = bmesh.new()
@@ -428,6 +439,292 @@ def create_all_animations(arm_obj):
         pb["Cape_1"].rotation_euler = (0.28 + s * 0.08, 0, 0)
         pb["Cape_2"].rotation_euler = (0.22 + math.cos(a) * 0.10, 0, 0)
 
+    def _set_guard_legs(pb, stance=0.14, bend=0.18, drop=0.0):
+        pb["Hips"].location = (0, 0, -0.04 - drop)
+        pb["Thigh_L"].rotation_euler = (-bend - 0.08, 0, stance)
+        pb["Thigh_R"].rotation_euler = (bend + 0.08, 0, -stance)
+        pb["Shin_L"].rotation_euler = (bend * 1.6 + 0.12, 0, 0)
+        pb["Shin_R"].rotation_euler = (bend * 1.1 + 0.08, 0, 0)
+
+    def anim_cast_slash(pb, t, f):
+        _set_guard_legs(pb, 0.16, 0.20, 0.03 * math.sin(t * math.pi))
+        if t < 0.35:
+            k = t / 0.35
+            pb["Hips"].rotation_euler = (0, -0.45 * k, 0)
+            pb["Spine"].rotation_euler = (-0.12 * k, -0.25 * k, 0)
+            pb["Chest"].rotation_euler = (-0.14 * k, -0.35 * k, 0)
+            pb["Shoulder_R"].rotation_euler = (0, 0, -0.48 * k)
+            pb["UpperArm_R"].rotation_euler = (-1.15 * k, 0, -0.55 * k)
+            pb["ForeArm_R"].rotation_euler = (-0.85 * k, 0, 0)
+            pb["Weapon_R"].rotation_euler = (0.35 * k, -0.45 * k, 0)
+            pb["UpperArm_L"].rotation_euler = (-0.45, 0, 0.35)
+            pb["ForeArm_L"].rotation_euler = (-0.75, 0, 0)
+        elif t < 0.72:
+            k = (t - 0.35) / 0.37
+            swing = math.sin(k * math.pi * 0.5)
+            pb["Hips"].location = (0, -0.18 * swing, -0.08)
+            pb["Hips"].rotation_euler = (0.14 * swing, -0.45 + 1.15 * swing, 0)
+            pb["Spine"].rotation_euler = (0.18 * swing, -0.25 + 0.75 * swing, 0)
+            pb["Chest"].rotation_euler = (0.20 * swing, -0.35 + 0.90 * swing, 0)
+            pb["Shoulder_R"].rotation_euler = (0, 0, -0.48 + 0.68 * swing)
+            pb["UpperArm_R"].rotation_euler = (-1.15 + 0.55 * swing, 0, -0.55 + 1.15 * swing)
+            pb["ForeArm_R"].rotation_euler = (-0.85 + 0.62 * swing, 0, 0)
+            pb["Weapon_R"].rotation_euler = (0.35 - 0.55 * swing, -0.45 + 1.15 * swing, 0.42 * swing)
+            pb["UpperArm_L"].rotation_euler = (0.35 * swing, 0, 0.42)
+            pb["ForeArm_L"].rotation_euler = (-0.55, 0, 0)
+        else:
+            k = 1.0 - (t - 0.72) / 0.28
+            pb["Hips"].location = (0, -0.18 * k, -0.08 * k - 0.04)
+            pb["Hips"].rotation_euler = (0.14 * k, 0.70 * k, 0)
+            pb["Chest"].rotation_euler = (0.20 * k, 0.55 * k, 0)
+            pb["UpperArm_R"].rotation_euler = (-0.60 * k - 0.22 * (1 - k), 0, 0.60 * k - 0.12 * (1 - k))
+            pb["ForeArm_R"].rotation_euler = (-0.23 * k - 0.52 * (1 - k), 0, 0)
+            pb["Weapon_R"].rotation_euler = (-0.20 * k, 0.70 * k, 0.42 * k)
+        pb["Cape_1"].rotation_euler = (0.45 + 0.25 * math.sin(t * math.pi), 0, 0)
+        pb["Cape_2"].rotation_euler = (0.35 + 0.30 * math.sin(t * math.pi), 0, 0)
+
+    def anim_cast_spin(pb, t, f):
+        _set_guard_legs(pb, 0.18, 0.28, 0.06)
+        ramp = min(1.0, t / 0.18) if t < 0.82 else max(0.0, (1.0 - t) / 0.18)
+        spin_angle = -t * math.pi * 2.0
+        pb["Hips"].rotation_euler = (0.12 * ramp, spin_angle, 0)
+        pb["Spine"].rotation_euler = (0.14 * ramp, -0.18 * ramp, 0)
+        pb["Chest"].rotation_euler = (0.12 * ramp, -0.25 * ramp, 0)
+        pb["Shoulder_R"].rotation_euler = (0, 0, -0.45 * ramp)
+        pb["UpperArm_R"].rotation_euler = (-0.18, 0, -1.10 * ramp)
+        pb["ForeArm_R"].rotation_euler = (-0.12, 0, 0)
+        pb["Weapon_R"].rotation_euler = (0.0, 1.35 * ramp, -0.35 * ramp)
+        pb["Shoulder_L"].rotation_euler = (0, 0, 0.35 * ramp)
+        pb["UpperArm_L"].rotation_euler = (-0.35, 0, 0.65 * ramp)
+        pb["ForeArm_L"].rotation_euler = (-0.65, 0, 0)
+        pb["Cape_1"].rotation_euler = (0.85 * ramp + 0.12, 0, -0.35 * ramp)
+        pb["Cape_2"].rotation_euler = (0.55 * ramp + 0.12, 0, -0.45 * ramp)
+
+    def anim_cast_thrust(pb, t, f):
+        if t < 0.30:
+            k = t / 0.30
+            _set_guard_legs(pb, 0.14, 0.22, 0.04 * k)
+            pb["Hips"].location = (0, 0.12 * k, -0.06 * k)
+            pb["Hips"].rotation_euler = (0, -0.35 * k, 0)
+            pb["Chest"].rotation_euler = (0.10 * k, -0.35 * k, 0)
+            pb["UpperArm_R"].rotation_euler = (0.55 * k, 0, -0.25)
+            pb["ForeArm_R"].rotation_euler = (-1.10 * k, 0, 0)
+            pb["Weapon_R"].rotation_euler = (0.45 * k, 0, 0)
+        elif t < 0.72:
+            k = min(1.0, (t - 0.30) / 0.18)
+            pb["Hips"].location = (0, 0.12 - 0.42 * k, -0.08 * k)
+            pb["Hips"].rotation_euler = (0.14 * k, 0.28 * k, 0)
+            pb["Spine"].rotation_euler = (0.20 * k, 0.15 * k, 0)
+            pb["Chest"].rotation_euler = (0.18 * k, 0.22 * k, 0)
+            pb["Thigh_L"].rotation_euler = (-0.58 * k, 0, 0.10)
+            pb["Shin_L"].rotation_euler = (0.68 * k, 0, 0)
+            pb["Thigh_R"].rotation_euler = (0.48 * k, 0, -0.10)
+            pb["Shin_R"].rotation_euler = (0.18, 0, 0)
+            pb["Shoulder_R"].rotation_euler = (0, 0, -0.28 * k)
+            pb["UpperArm_R"].rotation_euler = (-1.35 * k, 0, 0.12)
+            pb["ForeArm_R"].rotation_euler = (-0.12, 0, 0)
+            pb["Weapon_R"].rotation_euler = (-0.10, 0, 0)
+            pb["UpperArm_L"].rotation_euler = (0.55 * k, 0, 0.35)
+        else:
+            k = 1.0 - (t - 0.72) / 0.28
+            _set_guard_legs(pb, 0.14, 0.20, 0.04 * k)
+            pb["Hips"].location = (0, -0.30 * k, -0.06 * k)
+            pb["UpperArm_R"].rotation_euler = (-1.35 * k - 0.22 * (1 - k), 0, -0.10)
+            pb["ForeArm_R"].rotation_euler = (-0.12 * k - 0.52 * (1 - k), 0, 0)
+        pb["Cape_1"].rotation_euler = (0.55, 0, 0)
+        pb["Cape_2"].rotation_euler = (0.35, 0, 0)
+
+    def anim_cast_slam(pb, t, f):
+        if t < 0.45:
+            k = t / 0.45
+            arc = math.sin(k * math.pi * 0.5)
+            pb["Hips"].location = (0, 0.06 * arc, 0.36 * arc)
+            pb["Spine"].rotation_euler = (-0.18 * arc, 0, 0)
+            pb["Chest"].rotation_euler = (-0.22 * arc, 0, 0)
+            pb["Shoulder_R"].rotation_euler = (0, 0, -0.65 * arc)
+            pb["Shoulder_L"].rotation_euler = (0, 0, 0.55 * arc)
+            pb["UpperArm_R"].rotation_euler = (-2.35 * arc, 0, 0.15 * arc)
+            pb["UpperArm_L"].rotation_euler = (-2.15 * arc, 0, -0.15 * arc)
+            pb["ForeArm_R"].rotation_euler = (-0.45 * arc, 0, 0)
+            pb["ForeArm_L"].rotation_euler = (-0.65 * arc, 0, 0)
+            pb["Weapon_R"].rotation_euler = (-0.25 * arc, 0, 0)
+            pb["Thigh_L"].rotation_euler = (-0.42 * arc, 0, 0.12)
+            pb["Shin_L"].rotation_euler = (0.72 * arc, 0, 0)
+            pb["Thigh_R"].rotation_euler = (-0.25 * arc, 0, -0.12)
+            pb["Shin_R"].rotation_euler = (0.55 * arc, 0, 0)
+        elif t < 0.72:
+            k = min(1.0, (t - 0.45) / 0.16)
+            pb["Hips"].location = (0, -0.12 * k, 0.36 * (1 - k) - 0.18 * k)
+            pb["Hips"].rotation_euler = (0.28 * k, 0, 0)
+            pb["Spine"].rotation_euler = (0.35 * k, 0, 0)
+            pb["Chest"].rotation_euler = (0.32 * k, 0, 0)
+            pb["UpperArm_R"].rotation_euler = (-2.35 + 1.85 * k, 0, 0.15)
+            pb["UpperArm_L"].rotation_euler = (-2.15 + 1.65 * k, 0, -0.15)
+            pb["ForeArm_R"].rotation_euler = (-0.45 + 0.25 * k, 0, 0)
+            pb["Weapon_R"].rotation_euler = (-0.25 - 0.35 * k, 0, 0)
+            pb["Thigh_L"].rotation_euler = (-0.52, 0, 0.16)
+            pb["Shin_L"].rotation_euler = (0.85, 0, 0)
+            pb["Thigh_R"].rotation_euler = (0.25, 0, -0.16)
+            pb["Shin_R"].rotation_euler = (0.55, 0, 0)
+        else:
+            k = 1.0 - (t - 0.72) / 0.28
+            _set_guard_legs(pb, 0.16, 0.22, 0.14 * k)
+            pb["Spine"].rotation_euler = (0.35 * k, 0, 0)
+            pb["UpperArm_R"].rotation_euler = (-0.50 * k - 0.22 * (1 - k), 0, 0)
+            pb["ForeArm_R"].rotation_euler = (-0.20 * k - 0.52 * (1 - k), 0, 0)
+            pb["Weapon_R"].rotation_euler = (-0.60 * k, 0, 0)
+        pb["Cape_1"].rotation_euler = (0.88 * math.sin(t * math.pi), 0, 0)
+        pb["Cape_2"].rotation_euler = (0.62 * math.sin(t * math.pi), 0, 0)
+
+    def anim_cast_beam(pb, t, f):
+        ramp = min(1.0, t / 0.20) if t < 0.80 else max(0.0, (1.0 - t) / 0.20)
+        vib = math.sin(f * 2.1) * 0.03 * ramp
+        _set_guard_legs(pb, 0.18, 0.28, 0.08 * ramp)
+        pb["Hips"].rotation_euler = (-0.08 * ramp, -0.22 * ramp, 0)
+        pb["Spine"].rotation_euler = (-0.10 * ramp + vib, 0.12 * ramp, 0)
+        pb["Chest"].rotation_euler = (-0.12 * ramp, 0.18 * ramp, 0)
+        pb["Shoulder_L"].rotation_euler = (0, 0, 0.22 * ramp)
+        pb["UpperArm_L"].rotation_euler = (-1.42 * ramp + vib, 0, 0.08)
+        pb["ForeArm_L"].rotation_euler = (-0.08 * ramp, 0, 0)
+        pb["Shoulder_R"].rotation_euler = (0, 0, -0.25 * ramp)
+        pb["UpperArm_R"].rotation_euler = (-1.18 * ramp - vib, 0, -0.18)
+        pb["ForeArm_R"].rotation_euler = (-0.22 * ramp, 0, 0)
+        pb["Weapon_R"].rotation_euler = (0.72 * ramp, 0, 0)
+        pb["Cape_1"].rotation_euler = (0.65 * ramp + abs(vib) * 2.0, 0, 0)
+        pb["Cape_2"].rotation_euler = (0.48 * ramp + abs(vib) * 2.5, 0, 0)
+
+    def anim_cast_summon(pb, t, f):
+        ramp = math.sin(min(1.0, t / 0.85) * math.pi)
+        hover = 0.09 * ramp + 0.02 * math.sin(t * math.pi * 4.0) * ramp
+        _set_guard_legs(pb, 0.14, 0.16, -hover)
+        pb["Spine"].rotation_euler = (-0.08 * ramp, 0, 0)
+        pb["Chest"].rotation_euler = (-0.14 * ramp, 0, 0)
+        pb["Head"].rotation_euler = (-0.20 * ramp, 0, 0)
+        pb["Shoulder_R"].rotation_euler = (0, 0, -0.45 * ramp)
+        pb["UpperArm_R"].rotation_euler = (-2.45 * ramp, 0, -0.12)
+        pb["ForeArm_R"].rotation_euler = (-0.15 * ramp, 0, 0)
+        pb["Weapon_R"].rotation_euler = (-0.42 * ramp, 0, 0)
+        pb["Shoulder_L"].rotation_euler = (0, 0, 0.35 * ramp)
+        pb["UpperArm_L"].rotation_euler = (-0.65 * ramp, 0, 0.55 * ramp)
+        pb["ForeArm_L"].rotation_euler = (-0.45 * ramp, 0, 0)
+        pb["Cape_1"].rotation_euler = (0.45 * ramp, 0, 0)
+        pb["Cape_2"].rotation_euler = (0.35 * ramp + 0.12 * math.sin(t * math.pi * 4.0), 0, 0)
+
+    def anim_cast_nova(pb, t, f):
+        if t < 0.35:
+            k = t / 0.35
+            _set_guard_legs(pb, 0.12, 0.38 * k + 0.15, 0.14 * k)
+            pb["Spine"].rotation_euler = (0.35 * k, 0, 0)
+            pb["Chest"].rotation_euler = (0.35 * k, 0, 0)
+            pb["UpperArm_L"].rotation_euler = (-0.95 * k, 0, -0.35 * k)
+            pb["UpperArm_R"].rotation_euler = (-0.95 * k, 0, 0.35 * k)
+            pb["ForeArm_L"].rotation_euler = (-1.15 * k, 0, 0)
+            pb["ForeArm_R"].rotation_euler = (-1.15 * k, 0, 0)
+        else:
+            k = math.sin(min(1.0, (t - 0.35) / 0.55) * math.pi)
+            _set_guard_legs(pb, 0.24, 0.12, -0.16 * k)
+            pb["Spine"].rotation_euler = (-0.28 * k, 0, 0)
+            pb["Chest"].rotation_euler = (-0.32 * k, 0, 0)
+            pb["Head"].rotation_euler = (-0.35 * k, 0, 0)
+            pb["Shoulder_L"].rotation_euler = (0, 0, 0.62 * k)
+            pb["Shoulder_R"].rotation_euler = (0, 0, -0.62 * k)
+            pb["UpperArm_L"].rotation_euler = (-0.25, 0, 1.15 * k)
+            pb["UpperArm_R"].rotation_euler = (-0.25, 0, -1.15 * k)
+            pb["ForeArm_L"].rotation_euler = (-0.15, 0, 0)
+            pb["ForeArm_R"].rotation_euler = (-0.15, 0, 0)
+            pb["Weapon_R"].rotation_euler = (0.0, 0.0, -0.45 * k)
+        pb["Cape_1"].rotation_euler = (0.95 * math.sin(t * math.pi), 0, 0)
+        pb["Cape_2"].rotation_euler = (0.72 * math.sin(t * math.pi), 0, 0)
+
+    def anim_cast_barrier(pb, t, f):
+        ramp = min(1.0, t / 0.20) if t < 0.80 else max(0.0, (1.0 - t) / 0.20)
+        _set_guard_legs(pb, 0.20, 0.28, 0.08 * ramp)
+        pb["Spine"].rotation_euler = (0.12 * ramp, -0.18 * ramp, 0)
+        pb["Chest"].rotation_euler = (0.10 * ramp, -0.22 * ramp, 0)
+        pb["Shoulder_L"].rotation_euler = (0, 0, 0.28 * ramp)
+        pb["UpperArm_L"].rotation_euler = (-1.15 * ramp, 0, -0.38 * ramp)
+        pb["ForeArm_L"].rotation_euler = (-0.95 * ramp, 0, 0)
+        pb["Shoulder_R"].rotation_euler = (0, 0, -0.20 * ramp)
+        pb["UpperArm_R"].rotation_euler = (-0.75 * ramp, 0, 0.35 * ramp)
+        pb["ForeArm_R"].rotation_euler = (-1.15 * ramp, 0, 0)
+        pb["Weapon_R"].rotation_euler = (0.85 * ramp, 0.65 * ramp, 0.55 * ramp)
+        pb["Cape_1"].rotation_euler = (0.35 * ramp, 0, 0)
+        pb["Cape_2"].rotation_euler = (0.28 * ramp, 0, 0)
+
+    def anim_cast_dash(pb, t, f):
+        if t < 0.65:
+            k = min(1.0, t / 0.22)
+            pb["Hips"].location = (0, -0.18 * k, -0.14 * k)
+            pb["Hips"].rotation_euler = (0.38 * k, 0.25 * k, 0)
+            pb["Spine"].rotation_euler = (0.32 * k, 0, 0)
+            pb["Chest"].rotation_euler = (0.28 * k, 0, 0)
+            pb["Head"].rotation_euler = (-0.42 * k, 0, 0)
+            pb["UpperArm_R"].rotation_euler = (0.75 * k, 0, -0.32)
+            pb["ForeArm_R"].rotation_euler = (-0.35, 0, 0)
+            pb["Weapon_R"].rotation_euler = (-0.35 * k, 0, 0)
+            pb["UpperArm_L"].rotation_euler = (0.65 * k, 0, 0.28)
+            pb["Thigh_L"].rotation_euler = (-0.65 * k, 0, 0.10)
+            pb["Shin_L"].rotation_euler = (0.85 * k, 0, 0)
+            pb["Thigh_R"].rotation_euler = (0.55 * k, 0, -0.10)
+            pb["Shin_R"].rotation_euler = (0.35 * k, 0, 0)
+        else:
+            k = (t - 0.65) / 0.35
+            slash = math.sin(k * math.pi)
+            _set_guard_legs(pb, 0.16, 0.24, 0.08 * (1 - k))
+            pb["Hips"].rotation_euler = (0, 0.65 * slash, 0)
+            pb["UpperArm_R"].rotation_euler = (-0.95 * slash, 0, 0.75 * slash)
+            pb["ForeArm_R"].rotation_euler = (-0.25, 0, 0)
+            pb["Weapon_R"].rotation_euler = (0, 0.95 * slash, 0.45 * slash)
+        pb["Cape_1"].rotation_euler = (1.05, 0, 0)
+        pb["Cape_2"].rotation_euler = (0.68, 0, 0)
+
+    def anim_cast_ultimate(pb, t, f):
+        if t < 0.35:
+            k = t / 0.35
+            pb["Hips"].location = (0, 0.05 * k, 0.48 * k)
+            pb["Hips"].rotation_euler = (-0.12 * k, 0, 0)
+            pb["Spine"].rotation_euler = (-0.18 * k, 0, 0)
+            pb["Chest"].rotation_euler = (-0.22 * k, 0, 0)
+            pb["Head"].rotation_euler = (-0.32 * k, 0, 0)
+            pb["Shoulder_L"].rotation_euler = (0, 0, 0.55 * k)
+            pb["Shoulder_R"].rotation_euler = (0, 0, -0.55 * k)
+            pb["UpperArm_L"].rotation_euler = (-1.65 * k, 0, 0.45 * k)
+            pb["UpperArm_R"].rotation_euler = (-2.35 * k, 0, -0.25 * k)
+            pb["ForeArm_R"].rotation_euler = (-0.25 * k, 0, 0)
+            pb["Weapon_R"].rotation_euler = (-0.35 * k, 0, 0)
+            pb["Thigh_L"].rotation_euler = (-0.35 * k, 0, 0.12)
+            pb["Shin_L"].rotation_euler = (0.55 * k, 0, 0)
+        elif t < 0.62:
+            k = (t - 0.35) / 0.27
+            pb["Hips"].location = (0, 0, 0.48)
+            pb["Hips"].rotation_euler = (0.10, -k * math.pi * 2.0, 0)
+            pb["UpperArm_R"].rotation_euler = (-2.25, 0, -0.35)
+            pb["UpperArm_L"].rotation_euler = (-1.45, 0, 0.55)
+            pb["Weapon_R"].rotation_euler = (-0.25, k * math.pi, 0)
+        elif t < 0.84:
+            k = min(1.0, (t - 0.62) / 0.14)
+            pb["Hips"].location = (0, -0.24 * k, 0.48 * (1 - k) - 0.20 * k)
+            pb["Hips"].rotation_euler = (0.32 * k, 0, 0)
+            pb["Spine"].rotation_euler = (0.38 * k, 0, 0)
+            pb["Chest"].rotation_euler = (0.35 * k, 0, 0)
+            pb["UpperArm_R"].rotation_euler = (-2.25 + 1.85 * k, 0, 0.35 * k)
+            pb["UpperArm_L"].rotation_euler = (-1.45 + 1.25 * k, 0, 0.45)
+            pb["ForeArm_R"].rotation_euler = (-0.18, 0, 0)
+            pb["Weapon_R"].rotation_euler = (-0.55 * k, 0, 0)
+            pb["Thigh_L"].rotation_euler = (-0.58, 0, 0.18)
+            pb["Shin_L"].rotation_euler = (0.95, 0, 0)
+            pb["Thigh_R"].rotation_euler = (0.35, 0, -0.18)
+            pb["Shin_R"].rotation_euler = (0.55, 0, 0)
+        else:
+            k = 1.0 - (t - 0.84) / 0.16
+            _set_guard_legs(pb, 0.16, 0.20, 0.16 * k)
+            pb["Spine"].rotation_euler = (0.38 * k, 0, 0)
+            pb["UpperArm_R"].rotation_euler = (-0.40 * k - 0.22 * (1 - k), 0, -0.10)
+            pb["ForeArm_R"].rotation_euler = (-0.18 * k - 0.52 * (1 - k), 0, 0)
+            pb["Weapon_R"].rotation_euler = (-0.55 * k, 0, 0)
+        pb["Cape_1"].rotation_euler = (0.95 * math.sin(t * math.pi), 0, 0)
+        pb["Cape_2"].rotation_euler = (0.78 * math.sin(t * math.pi), 0, 0)
+
     specs = [
         ("Idle",         60, anim_idle,         "LINEAR"),
         ("Electrocuted", 24, anim_electrocuted, "LINEAR"),
@@ -438,6 +735,16 @@ def create_all_animations(arm_obj):
         ("HitStagger",   28, anim_hit_stagger,  "LINEAR"),
         ("WindBlown",    36, anim_wind_blown,   "LINEAR"),
         ("Blessed",      48, anim_blessed,      "LINEAR"),
+        ("CastSlash",    24, anim_cast_slash,   "LINEAR"),
+        ("CastSpin",     30, anim_cast_spin,    "LINEAR"),
+        ("CastThrust",   24, anim_cast_thrust,  "LINEAR"),
+        ("CastSlam",     30, anim_cast_slam,    "LINEAR"),
+        ("CastBeam",     36, anim_cast_beam,    "LINEAR"),
+        ("CastSummon",   36, anim_cast_summon,  "LINEAR"),
+        ("CastNova",     30, anim_cast_nova,    "LINEAR"),
+        ("CastBarrier",  30, anim_cast_barrier, "LINEAR"),
+        ("CastDash",     24, anim_cast_dash,    "LINEAR"),
+        ("CastUltimate", 48, anim_cast_ultimate,"LINEAR"),
     ]
     for name, nf, fn, interp in specs:
         bake_action(arm_obj, name, nf, fn, interp)
