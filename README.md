@@ -1,8 +1,8 @@
 # ✨ VFX Studio 10000 — All-in-One 3D WebGL HDR VFX & Procedural GLSL Graphics Source
 
-Kho nguồn đồ họa **3D WebGL HDR VFX & Procedural GLSL toàn năng** không phụ thuộc thư viện ngoài: hợp nhất **10,000 Atom nguyên tử** (`#A00001`–`#A10000`) → **3,000 Chiêu Thức Master đa nhịp** (`#0001`–`#3000`), **Bộ 1,000 Kỹ Năng Nhân Vật RPG** (`#S0001`–`#S1000`, 10 Hero Class × Q/W/E/R/F), **Nhân vật 3D Blender 18 xương kèm Runic Greatsword & 19 animation** (`vfx_hero.glb`), và **40 Nghiên cứu GLSL Raymarching & Vật liệu thủ tục** (`#G01`–`#G40`) kèm bộ thư viện toán học GLSL tái sử dụng (`shaders/common/`).
+Kho nguồn đồ họa **3D WebGL HDR VFX & Procedural GLSL toàn năng** không phụ thuộc thư viện ngoài: hợp nhất **10,000 Atom nguyên tử** (`#A00001`–`#A10000`) → **3,000 Chiêu Thức Master đa nhịp** (`#0001`–`#3000`), **Bộ 10,000 Kỹ Năng Nhân Vật RPG** (`#S00001`–`#S10000`, 10 Hero Class × 10 Cảnh Giới × Q/W/E/R/F), **Nhân vật 3D Blender 18 xương kèm Runic Greatsword & 19 animation** (`vfx_hero.glb`), và **40 Nghiên cứu GLSL Raymarching & Vật liệu thủ tục** (`#G01`–`#G40`) kèm bộ thư viện toán học GLSL tái sử dụng (`shaders/common/`).
 
-An omnipotent, zero-dependency 3D WebGL HDR VFX & procedural graphics source combining **10,000 modular atomic VFX**, **3,000 choreographed Master VFX**, **1,000 RPG Character Skills** (`10` Hero Classes × `[Q/W/E/R/F]`), an **18-bone Blender-rigged hero wielding a Runic Energy Greatsword** (`19` reaction & skill-cast clips), and **40 standalone procedural GLSL graphics studies** runnable live at 60 FPS inside the Studio UI.
+An omnipotent, zero-dependency 3D WebGL HDR VFX & procedural graphics source combining **10,000 modular atomic VFX**, **3,000 choreographed Master VFX**, **10,000 RPG Character Skills** (`10` Hero Classes × `10` Mastery Aspects × `[Q/W/E/R/F]`), an **18-bone Blender-rigged hero wielding a Runic Energy Greatsword** (`19` reaction & skill-cast clips), and **40 standalone procedural GLSL graphics studies** runnable live at 60 FPS inside the Studio UI.
 
 ![VFX Studio 10000 Overview — #0100 Đại Lễ Hội Làng Cáo](./docs/previews/00_studio_overview.jpg)
 
@@ -37,18 +37,18 @@ An omnipotent, zero-dependency 3D WebGL HDR VFX & procedural graphics source com
 
 ---
 
-## 🧍 Tương tác Nhân vật Blender 3D / Interactive Blender Hero Rig (`18 Bones • 19 Clips`)
+## 🧍 Tương tác Nhân vật Blender 3D / Interactive Blender Hero Rig (`18 Bones • 25 Clips`)
 
-Nhân vật `assets/models/vfx_hero.glb` (18 xương kèm xương vũ khí `Weapon_R` & kiếm **Runic Energy Greatsword**, dựng & rig bằng **Blender 4.5.0**) điều phối qua `js/vfx_character.js` hỗ trợ cả vai trò **Caster Hero** lẫn **Target Dummy** với **19 animation clips**:
+Nhân vật `assets/models/vfx_hero.glb` (18 xương kèm xương vũ khí `Weapon_R` & kiếm **Runic Energy Greatsword**, dựng & rig bằng **Blender 4.5.0**) điều phối qua `js/vfx_character.js` hỗ trợ cả vai trò **Caster Hero** lẫn **Target Dummy** với **25 animation clips**:
 - **9 Elemental Reactions:** `Idle`, `Electrocuted`, `BurnPanic`, `Frozen`, `Knockback`, `VoidLift`, `HitStagger`, `WindBlown`, `Blessed`
-- **10 Skill Casts:** `CastSlash`, `CastSpin`, `CastThrust`, `CastSlam`, `CastBeam`, `CastSummon`, `CastNova`, `CastBarrier`, `CastDash`, `CastUltimate`
+- **16 Skill Casts:** `CastSlash`, `CastSpin`, `CastThrust`, `CastSlam`, `CastBeam`, `CastSummon`, `CastNova`, `CastBarrier`, `CastDash`, `CastUltimate`, `CastZigZagDash`, `CastSkyPlunge`, `CastAirCombo`, `CastBlinkStrike`, `CastRisingDragon`, `CastMeteorBarrage`
 
 ---
 
-## ⚔️ 1,000 Bộ Kỹ Năng Nhân Vật (`#S0001`–`#S1000`) / 1,000 RPG Character Skills
+## ⚔️ 10,000 Bộ Kỹ Năng Nhân Vật (`#S00001`–`#S10000`) / 10,000 RPG Character Skills
 
-Mở tab **`⚔️ 1,000 Skills`** để điều khiển trực tiếp bộ chiêu thức RPG qua **Hotbar `[Q / W / E / R / F]`** (`Space` tung chiêu ngẫu nhiên, **Auto Combo**, thanh hồi chiêu trực tiếp, **Caster Hero** vs **Target Dummy**):
-- **10 Hero Classes × 5 Slots × 20 Biến thể (`1,000` Skills):** `pyromancer` (Hỏa Đế), `cryomancer` (Băng Kiếm), `stormblade` (Lôi Đao), `arcanist` (Ma Đạo), `voidwalker` (Hư Không), `paladin` (Thánh Quang), `druid` (Thiên Nhiên), `tidecaller` (Hải Thần), `blademaster` (Kiếm Tôn), `kitsune` (Làng Cáo).
+Mở tab **`⚔️ 10,000 Skills`** để điều khiển trực tiếp bộ chiêu thức RPG qua **Hotbar `[Q / W / E / R / F]`** (`Space` tung chiêu ngẫu nhiên, **Auto Combo**, thanh hồi chiêu trực tiếp, **Caster Hero** vs **Target Dummy**):
+- **10 Hero Classes × 10 Cảnh Giới (`VFX_SKILL_ASPECTS`) × 5 Slots × 20 Biến thể (`10,000` Skills):** `pyromancer` (Hỏa Đế), `cryomancer` (Băng Kiếm), `stormblade` (Lôi Đao), `arcanist` (Ma Đạo), `voidwalker` (Hư Không), `paladin` (Thánh Quang), `druid` (Thiên Nhiên), `tidecaller` (Hải Thần), `blademaster` (Kiếm Tôn), `kitsune` (Làng Cáo) trải dài 10 cảnh giới (`origin`, `astral`, `abyss`, `tempest`, `titan`, `phantom`, `celestial`, `crimson`, `glacier`, `omega`).
 - **Đồng bộ Đa Tầng:** Động tác kiếm + dịch chuyển hình học (`lunge`, `dash_through`, `leap_slam`, `ascend`, `backstep`) → VFX Tụ Ấn → Xung Kích / Master VFX → Kết Màn → Phản xạ Target Dummy (`VFXSkillRunner`).
 
 | 🔥 Hỏa Đế Ultimate (`#S0081 • CastUltimate`) | ❄️ Băng Kiếm Slam (`#S0161 • CastSlam`) |
@@ -205,7 +205,7 @@ engine.update(dt, elapsed, camera);
   - `setFilter(optsOrMode, catOrFam, pal, mod, search)` — programmatic mode/category/family/palette/modifier/search filter (`{ mode, total, rendered }`)
   - `getFilteredCount()`, `getRenderedRowCount()`, `setScrollTop(y)` — virtualizer inspection & scroll control
   - `studies.open(idOrKey, collapse)`, `studies.setParam(name, val)`, `studies.getSource(idOrKey)`, `studies.close()` — live GLSL Study Lab control (`#G01`–`#G40`)
-  - `skills.open(classId)`, `skills.setClass(classId, loadoutIdx)`, `skills.cast(idOrKeyOrSlot, opts)`, `skills.castSlot(slot, opts)`, `skills.setAutoCombo(flag)`, `skills.setFilter(opts)`, `skills.getState()` — RPG 1,000-Skill System control (`#S0001`–`#S1000`, `Q/W/E/R/F` hotbar, Caster Hero & Target Dummy)
+  - `skills.open(classId)`, `skills.setClass(classId, loadoutIdx)`, `skills.cast(idOrKeyOrSlot, opts)`, `skills.castSlot(slot, opts)`, `skills.setAutoCombo(flag)`, `skills.setFilter(opts)`, `skills.getState()` — RPG 10,000-Skill System control (`#S00001`–`#S10000`, 10 Aspects, `Q/W/E/R/F` hotbar, Caster Hero & Target Dummy)
 
 ---
 
@@ -213,7 +213,7 @@ engine.update(dt, elapsed, camera);
 
 ```text
 vfx-studio-1000/
-├── index.html                           # Virtualized 3K Master / 10K Atoms / 1K Skills / 40 GLSL UI
+├── index.html                           # Virtualized 3K Master / 10K Atoms / 10K Skills / 40 GLSL UI
 ├── server.js                            # Zero-dependency gzip static HTTP server
 ├── package.json
 ├── README.md
@@ -229,7 +229,7 @@ vfx-studio-1000/
 │   ├── vfx1000_atoms.js                 # 10,000 Modular Atom Definitions (10×10×20×5)
 │   ├── vfx100.js                        # Pooled WebGL VFX Engine + 3,000 Master Recipes
 │   ├── vfx_character.js                 # Dual-Role Caster/Dummy Hero Controller & Status Shaders
-│   ├── vfx_skills_1000.js               # 1,000 Unique RPG Character Skills (#S0001–#S1000) & Loadouts
+│   ├── vfx_skills_1000.js               # 10,000 Unique RPG Character Skills (#S00001–#S10000) & Loadouts
 │   ├── vfx_skill_runner.js              # Timed Cast + Charge/Impact/Finisher VFX + Cooldown Runner
 │   ├── glsl_studies_catalog.js          # Bundled 40-study GLSL ES 1.00 registry
 │   ├── glsl_studies_runner.js           # Fullscreen live ShaderMaterial runner inside shared WebGL
